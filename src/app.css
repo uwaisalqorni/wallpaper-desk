@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #app {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+}
+
+/* Kolom teks harus selalu bisa diklik, diseleksi & diketik walau body select-none */
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+button,
+[role="button"],
+label {
+  touch-action: manipulation;
+}
+
+/* Latar animasi WebGL (tema RSI): matikan backdrop-blur. Blur di atas canvas
+   yang berubah tiap frame harus dihitung ulang terus → GPU penuh → klik lambat. */
+.lite-fx [class*="backdrop-blur"] {
+  --tw-backdrop-blur: ;
+  backdrop-filter: none !important;
+}
+
+/* Custom thin scrollbars inside widgets */
+.retro-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.retro-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.retro-scroll::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.35);
+  border-radius: 999px;
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes catBreathe {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.035);
+  }
+}
+
+@keyframes tailWag {
+  0%, 100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(12deg);
+  }
+}
+
+@keyframes heartRise {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.7);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-32px) scale(0.9);
+  }
+}
+
+@keyframes popCheck {
+  0% {
+    transform: scale(0.8);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.5s ease-in-out infinite;
+}
+
+.animate-cat-breathe {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: catBreathe 2.8s ease-in-out infinite;
+}
+
+.animate-tail-wag {
+  transform-box: fill-box;
+  transform-origin: 10% 80%;
+  animation: tailWag 2.4s ease-in-out infinite;
+}
+
+.animate-heart-rise {
+  animation: heartRise 1.2s ease-out forwards;
+}
+
+.animate-pop-check {
+  animation: popCheck 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
