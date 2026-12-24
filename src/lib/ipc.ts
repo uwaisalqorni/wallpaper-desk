@@ -250,6 +250,10 @@ export async function saveCalendarEvents(
   writeLocalFallback(snap);
 }
 
+export async function getPowerPaused(): Promise<boolean> {
+  return isTauriRuntime() ? invoke<boolean>("get_power_paused") : false;
+}
+
 export async function setDesktopMode(mode: DesktopMode): Promise<string> {
   if (isTauriRuntime()) {
     return invoke<string>("set_desktop_mode", { mode });

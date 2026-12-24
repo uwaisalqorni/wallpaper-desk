@@ -76,11 +76,12 @@ Tanggal Hijriah dihitung perkiraan dan bisa dikoreksi ±2 hari di panel Suasana.
 
 **Selesai jika:** tiap suasana bisa dipratinjau manual dan aktif otomatis sesuai tanggal.
 
-### Tahap 6: Ketajaman, performa, dan rilis
-- Foto resolusi lebih tinggi. Pilihan terbaik adalah foto asli dari kamera, karena pembesaran otomatis bisa mengubah detail bangunan.
-- Pilihan kualitas Hemat, Seimbang, dan Tinggi. Animasi berhenti saat aplikasi lain layar penuh.
-- Ukur CPU, GPU, dan memori sebelum dan sesudah. Mode Seimbang tidak boleh lebih berat dari versi sekarang.
-- Perbarui preview, bangun paket Lively dan installer Windows.
+### Tahap 6: Ketajaman, performa, dan rilis (selesai, kecuali foto)
+- **Menunggu RSI:** foto asli resolusi lebih tinggi. Foto tidak dibesarkan otomatis karena bisa mengubah detail bangunan.
+- Pilihan kualitas di panel Suasana dan di Lively: Hemat (20 fps, 1,2 MP), Seimbang (30 fps, 2 MP, bawaan), Tinggi (60 fps, 4 MP).
+- Animasi berhenti saat aplikasi lain layar penuh atau dimaksimalkan, dan jalan lagi begitu wallpaper terlihat.
+- Hasil ukur (Intel UHD 730, 1080p): waktu gambar per frame Seimbang 11 ms siang dan 15 ms malam hujan, sama dengan versi sebelumnya; Hemat 7 dan 9 ms. Saat jeda GPU 0% dan CPU 0,4%. Memori aplikasi sekitar 470 MB.
+- Pratinjau baru, paket Lively, dan installer Windows versi 0.2.0 (`npx tauri build`, hasil di `src-tauri/target/release/bundle`).
 
 ## 4. Prioritas
 

@@ -135,6 +135,11 @@ fn get_monitors() -> Vec<(i32, i32, i32, i32)> {
 }
 
 #[tauri::command]
+fn get_power_paused() -> bool {
+    desktop_layer::is_paused()
+}
+
+#[tauri::command]
 fn get_data_dir(state: State<AppState>) -> String {
     state.store.data_dir_path().to_string_lossy().to_string()
 }
@@ -307,6 +312,7 @@ pub fn run() {
             save_calendar_events,
             set_desktop_mode,
             get_monitors,
+            get_power_paused,
             get_data_dir,
             connect_google_calendar,
             sync_google_calendar,

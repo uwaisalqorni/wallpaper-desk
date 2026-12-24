@@ -28,6 +28,7 @@
     updateRsi,
     type CrowdLevel,
     type LightsMode,
+    type Quality,
     type TimeMode,
     type WeatherMode,
   } from "../lib/rsi/state.svelte";
@@ -70,6 +71,12 @@
     { id: "sepi", label: "Sepi" },
     { id: "normal", label: "Normal" },
     { id: "ramai", label: "Ramai" },
+  ];
+
+  const qualityOptions: Array<{ id: Quality; label: string; hint: string }> = [
+    { id: "hemat", label: "Hemat", hint: "Paling ringan, untuk laptop atau komputer lama" },
+    { id: "seimbang", label: "Seimbang", hint: "Cocok untuk kebanyakan komputer" },
+    { id: "tinggi", label: "Tinggi", hint: "Gerakan paling halus, butuh kartu grafis kuat" },
   ];
 
   const seasons = Object.entries(SEASON_LABEL) as Array<[Season, string]>;
@@ -204,6 +211,27 @@
         {/each}
       </div>
 
+      <div class="mb-1 flex items-center gap-1.5 text-[11px] font-semibold opacity-75">
+        <Gauge class="h-3.5 w-3.5" /> Kualitas gambar
+      </div>
+      <div class="mb-1 flex gap-1">
+        {#each qualityOptions as o}
+          <button
+            type="button"
+            class="flex-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition"
+            style={segBtn(rsi.settings.quality === o.id)}
+            aria-pressed={rsi.settings.quality === o.id}
+            onclick={() => updateRsi({ quality: o.id })}
+            title={o.hint}
+          >
+            {o.label}
+          </button>
+        {/each}
+      </div>
+      <div class="mb-3 text-[10.5px] leading-snug" style={`color: ${theme.textMuted};`}>
+        {qualityOptions.find((o) => o.id === rsi.settings.quality)?.hint}
+      </div>
+
       <div class="flex flex-col gap-1.5">
         <label class="flex items-center justify-between">
           <span class="flex items-center gap-1.5"><Users class="h-3.5 w-3.5" /> Pejalan kaki</span>
@@ -212,10 +240,6 @@
         <label class="flex items-center justify-between">
           <span class="flex items-center gap-1.5"><Car class="h-3.5 w-3.5" /> Kendaraan</span>
           <input type="checkbox" checked={rsi.settings.vehicles} onchange={(e) => updateRsi({ vehicles: (e.currentTarget as HTMLInputElement).checked })} />
-        </label>
-        <label class="flex items-center justify-between">
-          <span class="flex items-center gap-1.5"><Gauge class="h-3.5 w-3.5" /> Animasi 60 fps (lebih berat)</span>
-          <input type="checkbox" checked={rsi.settings.fps === 60} onchange={(e) => updateRsi({ fps: (e.currentTarget as HTMLInputElement).checked ? 60 : 30 })} />
         </label>
         <label class="flex items-center justify-between">
           <span class="flex items-center gap-1.5"><PartyPopper class="h-3.5 w-3.5" /> Hiasan hari besar otomatis</span>

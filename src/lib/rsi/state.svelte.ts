@@ -17,6 +17,7 @@ export type WeatherKind = "cerah" | "berawan" | "hujan" | "badai" | "kabut";
 export type WeatherMode = "auto" | WeatherKind;
 export type LightsMode = "auto" | "on" | "off";
 export type CrowdLevel = "sepi" | "normal" | "ramai";
+export type Quality = "hemat" | "seimbang" | "tinggi";
 
 export interface RsiSettings {
   time: TimeMode;
@@ -25,7 +26,8 @@ export interface RsiSettings {
   crowd: CrowdLevel;
   people: boolean;
   vehicles: boolean;
-  fps: 30 | 60;
+  /** Kehalusan gerak & ketajaman; lihat QUALITY. */
+  quality: Quality;
   /** Hiasan hari besar & kembang api otomatis. */
   seasonal: boolean;
   /** Mode Tenang: sembunyikan semua widget, hanya pemandangan RS. */
@@ -67,6 +69,13 @@ export const TIME_HOURS: Record<Exclude<TimeMode, "auto" | "demo">, number> = {
   malam: 21.2,
 };
 
+/** fps, batas jumlah piksel, dan kerapatan piksel tertinggi per pilihan kualitas. */
+export const QUALITY: Record<Quality, { fps: number; pixels: number; dpr: number }> = {
+  hemat: { fps: 20, pixels: 1_200_000, dpr: 1 },
+  seimbang: { fps: 30, pixels: 2_000_000, dpr: 1.5 },
+  tinggi: { fps: 60, pixels: 4_000_000, dpr: 2 },
+};
+
 const DEFAULTS: RsiSettings = {
   time: "auto",
   weather: "auto",
@@ -74,7 +83,7 @@ const DEFAULTS: RsiSettings = {
   crowd: "normal",
   people: true,
   vehicles: true,
-  fps: 30,
+  quality: "seimbang",
   seasonal: true,
   quiet: false,
   prayerAdjust: {},
@@ -85,7 +94,14 @@ const DEFAULTS: RsiSettings = {
 function load(): RsiSettings {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<RsiSettings>) };
+    if (raw) {
+      const { fps, ...saved } = JSON.parse(raw) as Partial<RsiSettings> & { fps?: number };
+      const merged = { ...DEFAULTS, ...saved };
+      // Versi lama hanya punya pilihan "60 fps"
+      if (!saved.quality && fps === 60) merged.quality = "tinggi";
+      if (!(merged.quality in QUALITY)) merged.quality = DEFAULTS.quality;
+      return merged;
+    }
   } catch {
     // abaikan
   }

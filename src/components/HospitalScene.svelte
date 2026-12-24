@@ -50,7 +50,10 @@
   });
 
   $effect(() => {
-    engine?.setPaused(paused);
+    // Dibaca lebih dulu: saat engine masih kosong, `engine?.` melewatkan
+    // argumennya sehingga perubahan `paused` tidak pernah terpantau.
+    const p = paused;
+    engine?.setPaused(p);
   });
 
   const fallbackFilter = $derived(

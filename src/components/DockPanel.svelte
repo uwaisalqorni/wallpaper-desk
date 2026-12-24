@@ -262,7 +262,7 @@
       </div>
 
       <div class="flex items-center justify-between">
-        <span>Auto-Pause saat Game/Fullscreen</span>
+        <span>Jeda saat tertutup aplikasi layar penuh</span>
         <input
           type="checkbox"
           checked={settings.auto_pause_fullscreen}

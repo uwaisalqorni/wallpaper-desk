@@ -37,6 +37,7 @@
     updateRsi,
     type CrowdLevel,
     type LightsMode,
+    type Quality,
     type TimeMode,
     type WeatherMode,
   } from "./lib/rsi/state.svelte";
@@ -137,6 +138,7 @@
     const rsiWeathers: WeatherMode[] = ["auto", "cerah", "berawan", "hujan", "badai", "kabut"];
     const rsiLights: LightsMode[] = ["auto", "on", "off"];
     const rsiCrowds: CrowdLevel[] = ["sepi", "normal", "ramai"];
+    const rsiQualities: Quality[] = ["hemat", "seimbang", "tinggi"];
 
     w.livelyPropertyListener = (name: string, val: unknown) => {
       // Properti tema RSI Gondanglegi (tidak butuh snapshot)
@@ -154,6 +156,10 @@
       }
       if (name === "rsiCrowd" && typeof val === "number" && rsiCrowds[val]) {
         updateRsi({ crowd: rsiCrowds[val] });
+        return;
+      }
+      if (name === "rsiQuality" && typeof val === "number" && rsiQualities[val]) {
+        updateRsi({ quality: rsiQualities[val] });
         return;
       }
       if (name === "rsiPeople" && typeof val === "boolean") {
@@ -197,7 +203,11 @@
         (ev) => {
           systemPaused = ev.payload.paused;
         },
-      ).then((fn) => (unlistenPower = fn));
+      ).then(async (fn) => {
+        unlistenPower = fn;
+        // Dibuka saat aplikasi lain sudah menutupi layar: tidak ada kejadian baru
+        systemPaused = await ipc.getPowerPaused();
+      });
 
       void listen<DesktopMode>("retrodesk://desktop-mode-changed", (ev) => {
         if (snapshot) {

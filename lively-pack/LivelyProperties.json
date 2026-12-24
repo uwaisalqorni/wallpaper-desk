@@ -46,6 +46,16 @@
       "Ramai"
     ]
   },
+  "rsiQuality": {
+    "text": "RSI: Kualitas gambar",
+    "type": "dropdown",
+    "value": 1,
+    "items": [
+      "Hemat",
+      "Seimbang",
+      "Tinggi (kartu grafis kuat)"
+    ]
+  },
   "rsiPeople": {
     "type": "checkbox",
     "value": true,

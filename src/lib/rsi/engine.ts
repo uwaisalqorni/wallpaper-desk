@@ -45,7 +45,7 @@ import {
 } from "./vehicles";
 import { createFireworks } from "./fireworks";
 import { activeSeason, anniversaryFireworks, isNewYearSeason, newYearFireworks, previewYear, type Season } from "./season";
-import { rsi, TIME_HOURS, type WeatherKind } from "./state.svelte";
+import { QUALITY, rsi, TIME_HOURS, type WeatherKind } from "./state.svelte";
 import { groundY, HORIZON_Y, IMG_H, IMG_W, photoView } from "./view";
 
 export const PHOTO_URL: string = photoUrl;
@@ -1013,14 +1013,16 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
   }
 
   // ------------------------------------------------------------ ukuran & kamera
+  let quality = rsi.settings.quality;
   function resize() {
     const w = Math.max(1, canvas.clientWidth);
     const h = Math.max(1, canvas.clientHeight);
-    // Foto aslinya hanya 1659 px: render di atas ~2 MP tidak menambah detail,
-    // cuma membebani GPU (dan membuat klik/ketik di widget terasa lambat).
-    const budget = 2_000_000;
-    const maxDpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(budget / (w * h)));
-    renderer.setPixelRatio(Math.max(0.5, maxDpr));
+    // Foto aslinya hanya 1659 px: di atas ~2 MP yang bertambah tajam hanya orang,
+    // kendaraan, dan hiasan, sedangkan beban GPU naik sebanding jumlah piksel.
+    quality = rsi.settings.quality;
+    const q = QUALITY[quality];
+    const maxDpr = Math.min(window.devicePixelRatio || 1, q.dpr, Math.sqrt(q.pixels / (w * h)));
+    renderer.setPixelRatio(Math.max(quality === "hemat" ? 0.35 : 0.5, maxDpr));
     renderer.setSize(w, h, false);
     const view = photoView(w, h);
     camera.left = view.x;
@@ -1058,7 +1060,9 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     raf = 0;
     if (disposed || paused) return;
     raf = requestAnimationFrame(frame);
-    const fps = now < interactUntil ? 12 : isTyping() ? Math.min(20, rsi.settings.fps) : rsi.settings.fps;
+    if (quality !== rsi.settings.quality) resize();
+    const target = QUALITY[quality].fps;
+    const fps = now < interactUntil ? 12 : isTyping() ? Math.min(20, target) : target;
     const minDt = 1000 / fps - 2;
     if (now - lastRender < minDt) return;
     lastRender = now;
