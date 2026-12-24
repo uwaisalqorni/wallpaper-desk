@@ -136,6 +136,8 @@ export interface ThemeDefinition {
   accent: string;
   accentSoft: string;
   widgetBg: string;
+  /** Latar kaca tipis untuk widget di atas foto. */
+  glassBg: string;
   widgetBorder: string;
   textPrimary: string;
   textMuted: string;
@@ -146,7 +148,7 @@ export interface ThemeDefinition {
   nightVariant?: Partial<
     Pick<
       ThemeDefinition,
-      "isDark" | "accent" | "accentSoft" | "widgetBg" | "widgetBorder" | "textPrimary" | "textMuted"
+      "isDark" | "accent" | "accentSoft" | "widgetBg" | "glassBg" | "widgetBorder" | "textPrimary" | "textMuted"
     >
   >;
 }

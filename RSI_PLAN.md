@@ -56,7 +56,7 @@ Dinilai dari tangkapan layar 1920×1080 (siang, senja, malam hujan) dan pembacaa
 
 **Selesai jika:** objek tidak lagi tampak seperti tempelan di atas foto, dan kucing tidak berada di jalan.
 
-### Tahap 4: Widget dan tata letak
+### Tahap 4: Widget dan tata letak (SELESAI, 24 Desember 2026)
 - Tata letak bawaan yang membiarkan papan nama dan pintu utama terlihat: jam di kiri atas, agenda di kanan, widget lain diciutkan. Posisi yang sudah diatur pengguna tidak diubah.
 - Widget kaca tipis dengan warna RSI dan logo kecil.
 - Mode Tenang: satu klik menyembunyikan semua widget.

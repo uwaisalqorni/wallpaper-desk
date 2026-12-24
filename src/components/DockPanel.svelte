@@ -3,10 +3,13 @@
   import {
     Cat,
     Clock,
+    EyeOff,
     LayoutGrid,
     Monitor,
+    PanelsLeftRight,
     StickyNote as StickyIcon,
   } from "lucide-svelte";
+  import { RSI_THEME } from "../lib/themes";
   import type {
     AppSettings,
     CatFurPreset,
@@ -21,6 +24,8 @@
     isTauri?: boolean;
     onUpdateSettings: (next: AppSettings) => void;
     onToggleWidget: (widgetId: string) => void;
+    onTidy: () => void;
+    onQuiet: () => void;
     onAddStickyNote: () => void;
     onChangeDesktopMode: (mode: DesktopMode) => void;
   }
@@ -32,6 +37,8 @@
     isTauri = true,
     onUpdateSettings,
     onToggleWidget,
+    onTidy,
+    onQuiet,
     onAddStickyNote,
     onChangeDesktopMode,
   }: Props = $props();
@@ -50,6 +57,7 @@
 
   const widgetNames: Array<{ id: string; label: string }> = [
     { id: "clock", label: "Jam & Tanggal" },
+    { id: "prayer", label: "Jadwal Salat" },
     { id: "todo", label: "To-Do List" },
     { id: "pomodoro", label: "Timer Pomodoro" },
     { id: "calendar", label: "Kalender + Agenda" },
@@ -171,6 +179,15 @@
           <span style={`color: ${theme.accent};`}>{visible ? "Tampil" : "Tersembunyi"}</span>
         </button>
       {/each}
+      <button
+        type="button"
+        onclick={onTidy}
+        class="mt-1 flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white"
+        style={`background: ${RSI_THEME.accent};`}
+        title="Kembalikan widget ke tepi kiri & kanan agar papan nama RS terlihat"
+      >
+        <PanelsLeftRight class="h-3.5 w-3.5" /> Rapikan posisi widget
+      </button>
     </div>
   </div>
 {:else if openPanel === "settings"}
@@ -303,6 +320,16 @@
   >
     <Monitor class="h-3.5 w-3.5" />
     <span class="hidden md:inline">Desktop</span>
+  </button>
+
+  <button
+    type="button"
+    onclick={onQuiet}
+    class="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition hover:bg-black/10"
+    title="Sembunyikan semua widget"
+  >
+    <EyeOff class="h-3.5 w-3.5" />
+    <span class="hidden md:inline">Tenang</span>
   </button>
 
   {#if paused}

@@ -2,6 +2,8 @@
 // keramaian) + status langsung yang dilaporkan engine three.js.
 // Disimpan di localStorage agar bertahan di Tauri maupun Lively Wallpaper.
 
+import type { PrayerAdjust } from "../prayer";
+
 export type TimeMode =
   | "auto"
   | "pagi"
@@ -25,6 +27,10 @@ export interface RsiSettings {
   fps: 30 | 60;
   /** Suasana hari besar otomatis (kembang api Tahun Baru). */
   seasonal: boolean;
+  /** Mode Tenang: sembunyikan semua widget, hanya pemandangan RS. */
+  quiet: boolean;
+  /** Koreksi menit jadwal salat per waktu. */
+  prayerAdjust: PrayerAdjust;
   /** Lokasi cuaca live (default: Gondanglegi, Kab. Malang). */
   lat: number;
   lon: number;
@@ -69,6 +75,8 @@ const DEFAULTS: RsiSettings = {
   vehicles: true,
   fps: 30,
   seasonal: true,
+  quiet: false,
+  prayerAdjust: {},
   lat: -8.1756,
   lon: 112.6352,
 };

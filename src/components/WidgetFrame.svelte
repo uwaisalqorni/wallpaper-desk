@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { ChevronDown, ChevronUp, GripHorizontal, X } from "lucide-svelte";
+  import { ChevronDown, ChevronUp, X } from "lucide-svelte";
+  import logoRsi from "../assets/rsi/logo.png?inline";
   import type { ThemeDefinition } from "../lib/types";
 
   interface Props {
@@ -95,11 +96,11 @@
   data-widget-id={id}
   onpointerdown={() => onFocus()}
   class={`fixed rounded-2xl border backdrop-blur-md transition-shadow duration-200 ${widthClass}`}
-  style={`left: ${shownX}px; top: ${shownY}px; z-index: ${zIndex}; background: ${theme.widgetBg}; border-color: ${theme.widgetBorder}; color: ${theme.textPrimary}; box-shadow: ${
+  style={`left: ${shownX}px; top: ${shownY}px; z-index: ${zIndex}; background: ${theme.glassBg}; border-color: ${theme.widgetBorder}; color: ${theme.textPrimary}; box-shadow: ${
     dragging
       ? "0 20px 44px rgba(0,0,0,0.28)"
-      : "0 10px 28px rgba(0,0,0,0.14)"
-  };`}
+      : "0 10px 28px rgba(0,0,0,0.16)"
+  }, inset 0 1px 0 rgba(255,255,255,${theme.isDark ? 0.12 : 0.7});`}
 >
   <!-- Drag Header -->
   <div
@@ -116,7 +117,7 @@
     style={`border-bottom: ${collapsed ? "none" : `1px solid ${theme.widgetBorder}`};`}
   >
     <div class="flex items-center gap-1.5 min-w-0">
-      <GripHorizontal class="h-3.5 w-3.5 shrink-0 opacity-45" />
+      <img src={logoRsi} alt="" class="h-4 w-4 shrink-0 object-contain" draggable="false" />
       <span class="truncate text-xs font-semibold tracking-wide uppercase opacity-80">
         {title}
       </span>

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { Minimize2, MonitorUp, X } from "lucide-svelte";
+  import { Eye, Minimize2, MonitorUp, X } from "lucide-svelte";
 
   import CalendarWidget from "./components/CalendarWidget.svelte";
   import ClockWidget from "./components/ClockWidget.svelte";
@@ -12,6 +12,7 @@
   import JournalWidget from "./components/JournalWidget.svelte";
   import PetCat from "./components/PetCat.svelte";
   import PomodoroWidget from "./components/PomodoroWidget.svelte";
+  import PrayerWidget from "./components/PrayerWidget.svelte";
   import StickyNoteItem from "./components/StickyNoteItem.svelte";
   import TodoWidget from "./components/TodoWidget.svelte";
   import WidgetFrame from "./components/WidgetFrame.svelte";
@@ -20,6 +21,7 @@
   import { clock, dateKey } from "./lib/clock.svelte";
   import logoRsi from "./assets/rsi/logo.png?inline";
   import * as ipc from "./lib/ipc";
+  import { AUTO, migrateLayout, resolvePosition, tidyPositions, WIDGET_IDS } from "./lib/layout";
   import {
     configurePomodoro,
     formatMs,
@@ -56,6 +58,7 @@
   let celebrateSignal = $state(0);
   let zOrder = $state<Record<string, number>>({
     clock: 20,
+    prayer: 25,
     todo: 21,
     pomodoro: 22,
     calendar: 23,
@@ -68,7 +71,13 @@
 
   onMount(() => {
     void (async () => {
-      snapshot = await ipc.getSnapshot();
+      const loaded = await ipc.getSnapshot();
+      const migrated = migrateLayout(loaded, window.innerHeight);
+      snapshot = loaded;
+      if (migrated) {
+        await ipc.saveSettings(loaded.settings);
+        await ipc.saveStickyNotes(loaded.sticky_notes);
+      }
       seasonInfo = await ipc.getSeasonalResolution(null);
       initPomodoro(snapshot.settings.pomodoro, {
         onFocusComplete: (minutes) => void handlePomodoroComplete(minutes),
@@ -286,7 +295,17 @@
   }
 
   // ---- Susunan otomatis: widget yang tertimpa didorong ke bawah widget di atasnya ----
-  const WIDGET_IDS = ["clock", "todo", "pomodoro", "journal", "calendar"];
+  let viewW = $state(window.innerWidth);
+  const windowed = $derived(isTauri && snapshot?.settings.desktop_mode === "windowed");
+  // Mode jendela punya bilah judul di atas
+  const basePos = $derived(
+    Object.fromEntries(
+      WIDGET_IDS.map((id) => {
+        const p = resolvePosition(id, snapshot?.settings.widget_positions[id], viewW, windowed ? 56 : 24);
+        return [id, windowed ? { x: p.x, y: Math.max(54, p.y) } : p];
+      }),
+    ),
+  );
   let widgetSizes = $state<Record<string, { w: number; h: number }>>({});
   let draggingWidget = $state<string | null>(null);
 
@@ -304,8 +323,8 @@
     const items = WIDGET_IDS.filter((id) => pos[id]?.visible ?? true)
       .map((id) => ({
         id,
-        x: pos[id]?.x ?? 40,
-        y: pos[id]?.y ?? 40,
+        x: basePos[id].x,
+        y: basePos[id].y,
         w: widgetSizes[id]?.w ?? 300,
         h: widgetSizes[id]?.h ?? 0,
       }))
@@ -363,8 +382,8 @@
   ) {
     if (!snapshot) return;
     const prev = snapshot.settings.widget_positions[widgetId] ?? {
-      x: 40,
-      y: 40,
+      x: AUTO,
+      y: AUTO,
       visible: true,
       collapsed: false,
     };
@@ -401,8 +420,8 @@
       id: `note-${Date.now()}`,
       text: "",
       color,
-      x: 240 + (snapshot.sticky_notes.length % 5) * 32,
-      y: 160 + (snapshot.sticky_notes.length % 4) * 28,
+      x: 352 + (snapshot.sticky_notes.length % 5) * 32,
+      y: 36 + (snapshot.sticky_notes.length % 4) * 28,
       width: 200,
       height: 145,
       rotation: (Math.random() - 0.5) * 5,
@@ -513,12 +532,12 @@
   }
 </script>
 
+<svelte:window bind:innerWidth={viewW} />
+
 {#if snapshot}
   <main class="lite-fx relative h-screen w-screen overflow-hidden">
     <!-- Adegan RSI Gondanglegi (three.js) -->
     <HospitalScene paused={effectivePaused} />
-    <HospitalControls theme={activeTheme} />
-
     <!-- Windowed Preview Top Bar (only in Tauri Windowed mode; hidden in Desktop/Lively mode) -->
     {#if isTauri && snapshot.settings.desktop_mode === "windowed"}
       <header
@@ -568,14 +587,18 @@
       </header>
     {/if}
 
+    <!-- Mode Tenang hanya menyembunyikan: ketikan yang belum tersimpan tidak hilang -->
+    <div class={rsi.settings.quiet ? "hidden" : "contents"}>
+    <HospitalControls theme={activeTheme} />
+
     <!-- Interactive Widgets -->
     {#if snapshot.settings.widget_positions.clock?.visible ?? true}
-      {@const pos = snapshot.settings.widget_positions.clock ?? { x: 36, y: 52, visible: true, collapsed: false }}
+      {@const pos = snapshot.settings.widget_positions.clock ?? { x: AUTO, y: AUTO, visible: true, collapsed: false }}
       <WidgetFrame
         id="clock"
         title="Jam & Tanggal"
-        x={pos.x}
-        y={isTauri && snapshot.settings.desktop_mode === "windowed" && (layoutY.clock ?? pos.y) < 52 ? 54 : (layoutY.clock ?? pos.y)}
+        x={basePos.clock.x}
+        y={layoutY.clock ?? basePos.clock.y}
         collapsed={pos.collapsed}
         zIndex={zOrder.clock ?? 20}
         widthClass="w-76"
@@ -597,13 +620,35 @@
       </WidgetFrame>
     {/if}
 
+    {#if snapshot.settings.widget_positions.prayer?.visible ?? true}
+      {@const pos = snapshot.settings.widget_positions.prayer ?? { x: AUTO, y: AUTO, visible: true, collapsed: false }}
+      <WidgetFrame
+        id="prayer"
+        title="Jadwal Salat"
+        x={basePos.prayer.x}
+        y={layoutY.prayer ?? basePos.prayer.y}
+        collapsed={pos.collapsed}
+        zIndex={zOrder.prayer ?? 25}
+        widthClass="w-76"
+        theme={activeTheme}
+        onMove={(x, y) => updateWidgetPos("prayer", { x, y })}
+        onToggleCollapse={() => updateWidgetPos("prayer", { collapsed: !pos.collapsed })}
+        onHide={() => updateWidgetPos("prayer", { visible: false })}
+        onFocus={() => bringToFront("prayer")}
+        onMeasure={(w, h) => measureWidget("prayer", w, h)}
+        onDragChange={(d) => (draggingWidget = d ? "prayer" : null)}
+      >
+        <PrayerWidget theme={activeTheme} />
+      </WidgetFrame>
+    {/if}
+
     {#if snapshot.settings.widget_positions.todo?.visible ?? true}
-      {@const pos = snapshot.settings.widget_positions.todo ?? { x: 36, y: 245, visible: true, collapsed: false }}
+      {@const pos = snapshot.settings.widget_positions.todo ?? { x: AUTO, y: AUTO, visible: true, collapsed: false }}
       <WidgetFrame
         id="todo"
         title="To-Do List"
-        x={pos.x}
-        y={layoutY.todo ?? pos.y}
+        x={basePos.todo.x}
+        y={layoutY.todo ?? basePos.todo.y}
         collapsed={pos.collapsed}
         zIndex={zOrder.todo ?? 21}
         widthClass="w-76"
@@ -628,15 +673,15 @@
     {/if}
 
     {#if snapshot.settings.widget_positions.pomodoro?.visible ?? true}
-      {@const pos = snapshot.settings.widget_positions.pomodoro ?? { x: 368, y: 54, visible: true, collapsed: false }}
+      {@const pos = snapshot.settings.widget_positions.pomodoro ?? { x: AUTO, y: AUTO, visible: true, collapsed: false }}
       <WidgetFrame
         id="pomodoro"
         title="Timer Pomodoro"
-        x={pos.x}
-        y={isTauri && snapshot.settings.desktop_mode === "windowed" && (layoutY.pomodoro ?? pos.y) < 52 ? 54 : (layoutY.pomodoro ?? pos.y)}
+        x={basePos.pomodoro.x}
+        y={layoutY.pomodoro ?? basePos.pomodoro.y}
         collapsed={pos.collapsed}
         zIndex={zOrder.pomodoro ?? 22}
-        widthClass="w-72"
+        widthClass="w-80"
         theme={activeTheme}
         onMove={(x, y) => updateWidgetPos("pomodoro", { x, y })}
         onToggleCollapse={() => updateWidgetPos("pomodoro", { collapsed: !pos.collapsed })}
@@ -669,15 +714,15 @@
     {/if}
 
     {#if snapshot.settings.widget_positions.journal?.visible ?? true}
-      {@const pos = snapshot.settings.widget_positions.journal ?? { x: 368, y: 345, visible: true, collapsed: false }}
+      {@const pos = snapshot.settings.widget_positions.journal ?? { x: AUTO, y: AUTO, visible: true, collapsed: false }}
       <WidgetFrame
         id="journal"
         title="Progress & Jurnal"
-        x={pos.x}
-        y={layoutY.journal ?? pos.y}
+        x={basePos.journal.x}
+        y={layoutY.journal ?? basePos.journal.y}
         collapsed={pos.collapsed}
         zIndex={zOrder.journal ?? 23}
-        widthClass="w-76"
+        widthClass="w-80"
         theme={activeTheme}
         onMove={(x, y) => updateWidgetPos("journal", { x, y })}
         onToggleCollapse={() => updateWidgetPos("journal", { collapsed: !pos.collapsed })}
@@ -698,12 +743,12 @@
     {/if}
 
     {#if snapshot.settings.widget_positions.calendar?.visible ?? true}
-      {@const pos = snapshot.settings.widget_positions.calendar ?? { x: 900, y: 54, visible: true, collapsed: false }}
+      {@const pos = snapshot.settings.widget_positions.calendar ?? { x: AUTO, y: AUTO, visible: true, collapsed: false }}
       <WidgetFrame
         id="calendar"
         title="Kalender & Agenda"
-        x={pos.x}
-        y={isTauri && snapshot.settings.desktop_mode === "windowed" && (layoutY.calendar ?? pos.y) < 52 ? 54 : (layoutY.calendar ?? pos.y)}
+        x={basePos.calendar.x}
+        y={layoutY.calendar ?? basePos.calendar.y}
         collapsed={pos.collapsed}
         zIndex={zOrder.calendar ?? 24}
         widthClass="w-80"
@@ -771,9 +816,29 @@
         const cur = snapshot?.settings.widget_positions[wid];
         updateWidgetPos(wid, { visible: !(cur?.visible ?? true) });
       }}
+      onTidy={() =>
+        snapshot &&
+        updateSettings({
+          ...snapshot.settings,
+          widget_positions: tidyPositions(snapshot.settings.widget_positions, window.innerHeight),
+        })}
+      onQuiet={() => updateRsi({ quiet: true })}
       onAddStickyNote={handleAddStickyNote}
       onChangeDesktopMode={handleChangeDesktopMode}
     />
+
+    </div>
+
+    {#if rsi.settings.quiet}
+      <button
+        type="button"
+        onclick={() => updateRsi({ quiet: false })}
+        class="fixed bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold opacity-50 transition hover:opacity-100"
+        style={`background: ${activeTheme.widgetBg}; border-color: ${activeTheme.widgetBorder}; color: ${activeTheme.textPrimary};`}
+      >
+        <Eye class="h-3.5 w-3.5" /> Tampilkan widget
+      </button>
+    {/if}
 
     <!-- Status Toast -->
     {#if statusToast}
