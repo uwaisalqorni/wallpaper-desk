@@ -26,7 +26,7 @@ export interface RsiSettings {
   people: boolean;
   vehicles: boolean;
   fps: 30 | 60;
-  /** Hiasan hari besar & kembang api Tahun Baru otomatis. */
+  /** Hiasan hari besar & kembang api otomatis. */
   seasonal: boolean;
   /** Mode Tenang: sembunyikan semua widget, hanya pemandangan RS. */
   quiet: boolean;

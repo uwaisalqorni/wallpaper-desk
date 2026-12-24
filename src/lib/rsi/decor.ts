@@ -3,7 +3,7 @@
 // Koordinat = piksel foto. Papan nama & pintu utama sengaja tidak tertutup.
 import * as THREE from "three";
 import { line, linear, rect, shade, type Ctx } from "./draw";
-import { seasonBanners, type Season } from "./season";
+import { rsiAge, seasonBanners, type Season } from "./season";
 import { common } from "./shaders";
 
 const vert = /* glsl */ `
@@ -218,16 +218,64 @@ function hangingStar(col: string): Paint {
   };
 }
 
-/** Rangkaian bendera segitiga merah putih. */
-const pennants: Paint = (c) => {
-  line(c, 0, 4, 128, 4, 4, "#e8e4da");
-  [0, 1, 2].forEach((i) => {
-    const x = 4 + i * 42;
-    const red = i % 2 === 0;
-    c.fillStyle = linear(c, x, 0, x + 36, 0, red ? [[0, "#e0303a"], [1, "#a8141d"]] : [[0, "#ffffff"], [1, "#c9c9c6"]]);
-    c.fill(new Path2D(`M${x} 6L${x + 36} 6L${x + 18} 74Z`));
-  });
-};
+/** Rangkaian bendera segitiga. */
+function pennants(cols: [string, string, string]): Paint {
+  return (c) => {
+    line(c, 0, 4, 128, 4, 4, "#e8e4da");
+    cols.forEach((col, i) => {
+      const x = 4 + i * 42;
+      c.fillStyle = linear(c, x, 0, x + 36, 0, [[0, shade(col, 0.1)], [1, shade(col, -0.24)]]);
+      c.fill(new Path2D(`M${x} 6L${x + 36} 6L${x + 18} 74Z`));
+    });
+  };
+}
+
+/** Tiga balon terikat di bibir kanopi, mengambang ke atas. */
+function balloons(cols: [string, string, string]): Paint {
+  return (c, e) => {
+    const at: Array<[number, number]> = [[38, 74], [92, 66], [64, 40]];
+    at.forEach(([x, y]) => line(c, x, y + 34, 64, 222, 2, "rgba(240,240,235,0.8)"));
+    at.forEach(([x, y], i) => {
+      const col = cols[i];
+      for (const ctx of [c, e]) {
+        const k = ctx === e ? -0.72 : 0;
+        const g = ctx.createRadialGradient(x - 9, y - 13, 2, x, y, 38);
+        g.addColorStop(0, shade(shade(col, 0.6), k));
+        g.addColorStop(0.35, shade(col, k));
+        g.addColorStop(1, shade(shade(col, -0.4), k));
+        ctx.fillStyle = g;
+        ctx.fill(new Path2D(`M${x} ${y - 36}C${x + 36} ${y - 36} ${x + 34} ${y + 14} ${x + 3} ${y + 34}L${x + 6} ${y + 40}L${x - 6} ${y + 40}L${x - 3} ${y + 34}C${x - 34} ${y + 14} ${x - 36} ${y - 36} ${x} ${y - 36}Z`));
+      }
+    });
+  };
+}
+
+/** Angka ulang tahun RSI dalam lingkaran neon. */
+function ageSign(age: number): Paint {
+  return (c, e) => {
+    rect(c, 108, 196, 8, 28, 2, "#4b4f52");
+    c.fillStyle = linear(c, 0, 8, 0, 200, [[0, "#12966f"], [1, "#07503b"]]);
+    c.beginPath();
+    c.arc(112, 104, 94, 0, Math.PI * 2);
+    c.fill();
+    e.fillStyle = "#06382a";
+    e.beginPath();
+    e.arc(112, 104, 94, 0, Math.PI * 2);
+    e.fill();
+    for (const ctx of [c, e]) {
+      ctx.strokeStyle = "#f6b23c";
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.arc(112, 104, 94, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 118px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#fff6d8";
+      ctx.fillText(String(age), 112, 108, 160);
+    }
+  };
+}
 
 /** Palang hijau kecil untuk Hari Kesehatan. */
 const hangingCross: Paint = (c, e) => {
@@ -315,6 +363,10 @@ interface Look {
   orn: Paint[];
   ornSize: number;
   top?: Paint;
+  /** Mahkota yang bergantung tahun (angka HUT). */
+  topYear?: (year: number) => Paint;
+  /** Ornamen pertama disambung menjadi rangkaian; ornamen kedua (bila ada) adalah balon. */
+  garland?: boolean;
   banner: [string, string, string];
   bulbs: string[];
   poles?: boolean;
@@ -323,10 +375,11 @@ interface Look {
 }
 
 const LOOKS: Record<Season, Look> = {
+  hutrsi: { orn: [pennants(["#12966f", "#f28a1e", "#f7f5ee"]), balloons(["#12a078", "#f28a1e", "#f4c430"])], ornSize: 34, garland: true, topYear: (y) => ageSign(rsiAge(y)), banner: ["#0c8562", "#ffffff", "#f6a62c"], bulbs: ["#ffb84a", "#5fe0ac", "#fff2dc"], wash: [0.36, 0.24, 0.05] },
   ramadhan: { orn: [lantern("#e8a020"), lantern("#1f9c78"), lantern("#c23b2e")], ornSize: 19, top: crescent("#f2c14e"), banner: ["#0f6b52", "#fff4cf", "#e2b64a"], bulbs: ["#ffc561"], wash: [0.34, 0.22, 0.07] },
   idulfitri: { orn: [ketupat("#7fbf3f", "#f0dc78"), ketupat("#3f9a4a", "#c9e07a"), hangingStar("#f2c14e")], ornSize: 20, top: crescent("#f2c14e"), banner: ["#1c7a3e", "#ffffff", "#f0cf5a"], bulbs: ["#ffd070", "#7ee08a"], wash: [0.14, 0.34, 0.12] },
   iduladha: { orn: [ketupat("#5aa84a", "#efe0a0"), hangingStar("#f2c14e"), lantern("#1f9c78")], ornSize: 20, top: crescent("#e8e0c0"), banner: ["#17594a", "#fff6da", "#d8b45a"], bulbs: ["#ffe0a0", "#6fd8b0"], wash: [0.10, 0.30, 0.20] },
-  merdeka: { orn: [pennants], ornSize: 34, banner: ["#c4161f", "#ffffff", "#f5f3ee"], bulbs: ["#ff4a40", "#fff2ea"], poles: true, wash: [0.46, 0.05, 0.05] },
+  merdeka: { orn: [pennants(["#d8232d", "#fafaf7", "#d8232d"])], ornSize: 34, garland: true, banner: ["#c4161f", "#ffffff", "#f5f3ee"], bulbs: ["#ff4a40", "#fff2ea"], poles: true, wash: [0.46, 0.05, 0.05] },
   hkn: { orn: [hangingCross, hangingStar("#e8fff6")], ornSize: 17, top: bigCross, banner: ["#0e8a63", "#ffffff", "#ffffff"], bulbs: ["#4fe0a8", "#f0fff8"], wash: [0.03, 0.42, 0.22] },
 };
 
@@ -409,7 +462,8 @@ export function createDecor(scene: THREE.Scene, light: THREE.Texture, res: THREE
       e.restore();
     };
     L.orn.forEach((fn, i) => paint(ORN[i], fn));
-    if (L.top) paint(TOP, L.top);
+    const top = L.topYear?.(year) ?? L.top;
+    if (top) paint(TOP, top);
     if (L.poles) paint(FLAG, umbul);
     seasonBanners(season, year, hijriYear).forEach((t, i) => paint(BAN[i], banner(t, ...L.banner)));
     freeTextures();
@@ -448,15 +502,23 @@ export function createDecor(scene: THREE.Scene, light: THREE.Texture, res: THREE
     // spanduk mengikuti kemiringan pagar atap
     quad(604, 482, -76, -14.5, 76, 14.5, BAN[0], 0, 0.1, white, -17);
     quad(1062, 482, -76, -14.5, 76, 14.5, BAN[1], 0, 0.4, white, 17);
-    if (L.top) quad(829, 427, -21, -39, 21, 3, TOP, 0, 0.7, white);
+    if (top) {
+      const r = L.topYear ? 27 : 21; // angka perlu lebih besar agar terbaca
+      quad(829, 427, -r, 3 - r * 2, r, 3, TOP, 0, 0.7, white);
+    }
 
-    if (L.orn[0] === pennants) {
+    if (L.garland) {
       // rangkaian bendera menyambung sepanjang kanopi
       for (const p of CANOPY) {
         for (let x = p[0][0]; x + L.ornSize <= p[p.length - 1][0] + 6; x += L.ornSize) {
           const y = edgeY(CANOPY, Math.min(x + 2, p[p.length - 1][0]));
           const y1 = edgeY(CANOPY, Math.min(x + L.ornSize, p[p.length - 1][0]));
           quad(x, (y + y1) / 2, 0, 0, L.ornSize, (L.ornSize * 224) / 128, ORN[0], 0, rnd(x), white, y1 - y);
+        }
+      }
+      if (L.orn[1]) {
+        for (const x of [236, 372, 560, 700, 742, 916, 958, 1100, 1262, 1420, 1520]) {
+          quad(x, edgeY(CANOPY, x), -14, -49, 14, 0, ORN[1], 1, rnd(x), white);
         }
       }
     } else {

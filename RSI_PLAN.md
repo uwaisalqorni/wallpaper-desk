@@ -69,6 +69,7 @@ Dinilai dari tangkapan layar 1920×1080 (siang, senja, malam hujan) dan pembacaa
 - **Ramadhan:** lentera di kanopi, lampu hias, bulan sabit.
 - **Idul Fitri dan Idul Adha:** ornamen ketupat dan ucapan.
 - **17 Agustus:** umbul-umbul merah putih, terpasang sepanjang Agustus.
+- **HUT RSI Gondanglegi (14 September, ke-42 pada 2027):** angka HUT menyala, balon, bendera hias, spanduk, dan kembang api malam. Terpasang 7 sampai 21 September.
 - **Hari Kesehatan Nasional (12 November):** pencahayaan dan ucapan khusus.
 
 Tanggal Hijriah dihitung perkiraan dan bisa dikoreksi ±2 hari di panel Suasana.

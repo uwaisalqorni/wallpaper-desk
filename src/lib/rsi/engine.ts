@@ -44,7 +44,7 @@ import {
   type VehicleVariant,
 } from "./vehicles";
 import { createFireworks } from "./fireworks";
-import { activeSeason, isNewYearSeason, newYearFireworks, type Season } from "./season";
+import { activeSeason, anniversaryFireworks, isNewYearSeason, newYearFireworks, previewYear, type Season } from "./season";
 import { rsi, TIME_HOURS, type WeatherKind } from "./state.svelte";
 import { groundY, HORIZON_Y, IMG_H, IMG_W, photoView } from "./view";
 
@@ -476,9 +476,9 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
 
   function updateSeason(date: Date) {
     const h = toHijriJS(date, rsi.hijriOffset);
-    seasonYear = date.getFullYear();
     hijriYear = h.year;
     season = rsi.seasonPreview ?? (rsi.settings.seasonal ? activeSeason(date, h) : null);
+    seasonYear = rsi.seasonPreview ? previewYear(rsi.seasonPreview, date) : date.getFullYear();
   }
 
   function fireworksLevel(now: Date): number {
@@ -487,6 +487,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     if (!s.seasonal || sm.day > 0.35) return 0;
     // Waktu tampilan dikunci ke malam: tetap meriah walau jam asli masih siang
     const level = s.time === "auto" ? newYearFireworks(now) : isNewYearSeason(now) ? Math.max(0.15, newYearFireworks(now)) : 0;
+    if (level === 0) return sm.rain > 0.5 ? 0 : anniversaryFireworks(now);
     return sm.rain > 0.5 ? level * 0.5 : level;
   }
 
