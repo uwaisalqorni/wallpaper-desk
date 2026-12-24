@@ -72,6 +72,9 @@ uniform vec3 uKey;
 uniform float uKeySide;
 uniform float uGlowLow;
 uniform float uCloudSh;
+uniform vec3 uFwPos[3];
+uniform vec3 uFwCol[3];
+uniform float uFwOn;
 uniform vec2 uMoonPos;
 uniform float uMoonPhase;
 uniform float uMoonVis;
@@ -217,6 +220,16 @@ void main() {
   col = max((col - 0.18) * uContrast + 0.18, 0.0);
   col += emission(p, vUv, ma, mb, gw);
 
+  // Cahaya kembang api pada fasad, jalan, dan pantulan jalan basah
+  if (uFwOn > 0.5) {
+    for (int i = 0; i < 3; i++) {
+      float dx = abs(p.x - uFwPos[i].x);
+      vec3 fl = uFwCol[i] * uFwPos[i].z;
+      col += alb * fl * exp(-length(p - uFwPos[i].xy) / 330.0) * 1.5;
+      if (p.y > 712.0) col += fl * (exp(-dx / 90.0) * uWet * 0.10 + alb * exp(-dx / 380.0) * 0.28);
+    }
+  }
+
   // Lampu lalu lintas
   col += vec3(1.0, 0.06, 0.04) * uTraffic.r * tlDot(p, vec2(1494.5, 466.5));
   col += vec3(1.0, 0.55, 0.04) * uTraffic.g * tlDot(p, vec2(1497.0, 477.5));
@@ -249,6 +262,9 @@ void main() {
   float skyK = ma.r;
   if (skyK > 0.003) {
     vec3 sky = skyColor(p) + gw.r * vec3(0.10, 1.0, 0.50) * lampOn(0.93) * 0.16 * night;
+    if (uFwOn > 0.5) {
+      for (int i = 0; i < 3; i++) sky += uFwCol[i] * uFwPos[i].z * exp(-length(p - uFwPos[i].xy) / 95.0) * 0.16;
+    }
     col = mix(col, sky, skyK);
   }
 

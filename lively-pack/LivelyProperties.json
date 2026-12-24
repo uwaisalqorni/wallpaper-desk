@@ -56,6 +56,11 @@
     "value": true,
     "text": "RSI: Kendaraan"
   },
+  "rsiSeasonal": {
+    "type": "checkbox",
+    "value": true,
+    "text": "RSI: Kembang api Tahun Baru (31 Des-2 Jan)"
+  },
   "catEnabled": {
     "type": "checkbox",
     "value": true,

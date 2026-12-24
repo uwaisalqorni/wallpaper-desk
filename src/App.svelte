@@ -153,6 +153,10 @@
         updateRsi({ vehicles: val });
         return;
       }
+      if (name === "rsiSeasonal" && typeof val === "boolean") {
+        updateRsi({ seasonal: val });
+        return;
+      }
       if (!snapshot) return;
       const cur = snapshot.settings;
       if (name === "catEnabled" && typeof val === "boolean") {
@@ -222,6 +226,9 @@
     const t = todayKey;
     if (lastDay && t !== lastDay && snapshot) {
       void ipc.getSeasonalResolution(null).then((r) => (seasonInfo = r));
+      if (t.endsWith("-01-01") && rsi.settings.seasonal) {
+        showToast(`🎆 Selamat Tahun Baru ${t.slice(0, 4)} dari RSI Gondanglegi!`, 20000);
+      }
     }
     lastDay = t;
   });

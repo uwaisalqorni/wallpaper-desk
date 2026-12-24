@@ -11,6 +11,7 @@
     LightbulbOff,
     MapPin,
     Moon,
+    PartyPopper,
     RefreshCw,
     Sun,
     Sunrise,
@@ -19,6 +20,7 @@
   } from "lucide-svelte";
   import type { ThemeDefinition } from "../lib/types";
   import {
+    previewFireworks,
     refreshLiveWeather,
     rsi,
     toggleLamps,
@@ -206,6 +208,18 @@
           <span class="flex items-center gap-1.5"><Gauge class="h-3.5 w-3.5" /> Animasi 60 fps (lebih berat)</span>
           <input type="checkbox" checked={rsi.settings.fps === 60} onchange={(e) => updateRsi({ fps: (e.currentTarget as HTMLInputElement).checked ? 60 : 30 })} />
         </label>
+        <label class="flex items-center justify-between">
+          <span class="flex items-center gap-1.5"><PartyPopper class="h-3.5 w-3.5" /> Kembang api Tahun Baru (31 Des–2 Jan)</span>
+          <input type="checkbox" checked={rsi.settings.seasonal} onchange={(e) => updateRsi({ seasonal: (e.currentTarget as HTMLInputElement).checked })} />
+        </label>
+        <button
+          type="button"
+          class="rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition"
+          style={segBtn(false)}
+          onclick={previewFireworks}
+        >
+          Pratinjau kembang api (45 detik)
+        </button>
       </div>
       {#if !rsi.status.webgl}
         <div class="mt-2 rounded-lg px-2 py-1.5 text-[10.5px]" style={`background: ${theme.accentSoft};`}>

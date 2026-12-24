@@ -65,7 +65,7 @@ Dinilai dari tangkapan layar 1920×1080 (siang, senja, malam hujan) dan pembacaa
 **Selesai jika:** papan nama terlihat utuh pada 1366×768, 1920×1080, dan 2560×1440, dan jadwal salat cocok dengan jadwal Kemenag.
 
 ### Tahap 5: Suasana musiman di gedung RSI
-- **Tahun Baru (31 Des sampai 2 Jan):** kembang api di atas gedung yang terpantul di jalan.
+- **Tahun Baru (31 Des sampai 2 Jan), SELESAI 24 Desember 2026:** kembang api di atas gedung yang terpantul di jalan.
 - **Ramadhan:** lentera di kanopi, lampu hias, bulan sabit.
 - **Idul Fitri dan Idul Adha:** ornamen ketupat dan ucapan.
 - **17 Agustus:** umbul-umbul merah putih.

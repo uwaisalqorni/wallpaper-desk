@@ -34,6 +34,8 @@ import {
   type VehicleKind,
   type VehicleVariant,
 } from "./sprites";
+import { createFireworks } from "./fireworks";
+import { isNewYearSeason, newYearFireworks } from "./season";
 import { rsi, TIME_HOURS, type WeatherKind } from "./state.svelte";
 
 export const PHOTO_URL: string = photoUrl;
@@ -208,7 +210,12 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     uGradeLo: { value: new THREE.Vector3(1, 1, 1) },
     uGradeHi: { value: new THREE.Vector3(1, 1, 1) },
   };
+  const uRes = new THREE.Vector2(IMG_W, IMG_H);
+  const fireworks = createFireworks(scene, textures.maskA, uRes);
   const baseUniforms = {
+    uFwPos: { value: fireworks.lightPos },
+    uFwCol: { value: fireworks.lightCol },
+    uFwOn: { value: 0 },
     ...gradeUniforms,
     tInterior: { value: textures.interior },
     uKey: { value: new THREE.Vector3() },
@@ -221,7 +228,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     tGlow: { value: textures.glow },
     tLight: { value: textures.light },
     tBolt: { value: textures.bolt },
-    uRes: { value: new THREE.Vector2(IMG_W, IMG_H) },
+    uRes: { value: uRes },
     uTime: { value: 0 },
     uHorizonY: { value: HORIZON_Y },
     uZenith: { value: new THREE.Vector3() },
@@ -440,12 +447,22 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
   function targetHour(dt: number): number {
     const s = rsi.settings;
     const now = new Date();
+    if (now.getTime() < rsi.fireworksUntil) return TIME_HOURS.malam;
     if (s.time === "auto") return now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
     if (s.time === "demo") {
       demoHour = (demoHour + dt * (24 / 150)) % 24;
       return demoHour;
     }
     return TIME_HOURS[s.time];
+  }
+
+  function fireworksLevel(now: Date): number {
+    if (now.getTime() < rsi.fireworksUntil) return 0.6;
+    const s = rsi.settings;
+    if (!s.seasonal || sm.day > 0.35) return 0;
+    // Waktu tampilan dikunci ke malam: tetap meriah walau jam asli masih siang
+    const level = s.time === "auto" ? newYearFireworks(now) : isNewYearSeason(now) ? Math.max(0.15, newYearFireworks(now)) : 0;
+    return sm.rain > 0.5 ? level * 0.5 : level;
   }
 
   // ------------------------------------------------------------ pejalan kaki
@@ -1087,11 +1104,15 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     flash = Math.max(0, flash - dt * 3.2);
     boltLevel = Math.max(0, boltLevel - dt * 4.5);
 
+    const pxPerPhoto = canvas.width / (camera.right - camera.left);
+    fireworks.update(dt, fireworksLevel(date), pxPerPhoto);
+
     trafficT += dt;
     const tp = lightPhase();
 
     const u = baseUniforms;
     u.uTime.value = simTime;
+    u.uFwOn.value = fireworks.lightPos.some((p) => p.z > 0) ? 1 : 0;
     u.uZenith.value.copy(v3(sm.zenith));
     u.uHorizon.value.copy(v3(sm.horizon));
     u.uAmbient.value.copy(v3(sm.ambient));
@@ -1241,6 +1262,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
       vehs.forEach(killVeh);
       Object.values(textures).forEach((t) => t.dispose());
       Object.values(variantPool).forEach((arr) => arr.forEach((e) => e.tex.dispose()));
+      fireworks.dispose();
       baseMat.dispose();
       rainMat.dispose();
       gFull.dispose();

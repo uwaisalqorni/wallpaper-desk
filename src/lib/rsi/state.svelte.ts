@@ -23,6 +23,8 @@ export interface RsiSettings {
   people: boolean;
   vehicles: boolean;
   fps: 30 | 60;
+  /** Suasana hari besar otomatis (kembang api Tahun Baru). */
+  seasonal: boolean;
   /** Lokasi cuaca live (default: Gondanglegi, Kab. Malang). */
   lat: number;
   lon: number;
@@ -66,6 +68,7 @@ const DEFAULTS: RsiSettings = {
   people: true,
   vehicles: true,
   fps: 30,
+  seasonal: true,
   lat: -8.1756,
   lon: 112.6352,
 };
@@ -84,6 +87,8 @@ export const rsi = $state({
   settings: load(),
   live: null as LiveWeather | null,
   liveError: null as string | null,
+  /** Pratinjau kembang api sampai waktu ini (epoch ms); tidak disimpan. */
+  fireworksUntil: 0,
   status: {
     hour: 12,
     isNight: false,
@@ -104,6 +109,11 @@ export function updateRsi(patch: Partial<RsiSettings>) {
   if (patch.weather === "auto" || patch.lat !== undefined || patch.lon !== undefined) {
     void refreshLiveWeather(true);
   }
+}
+
+/** Pratinjau kembang api selama 45 detik (langit ikut menjadi malam). */
+export function previewFireworks() {
+  rsi.fireworksUntil = Date.now() + 45_000;
 }
 
 /** Toggle cepat lampu RS berdasarkan kondisi yang sedang tampil. */
