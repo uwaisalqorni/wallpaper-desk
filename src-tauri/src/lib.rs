@@ -1,3 +1,4 @@
+mod autostart;
 mod desktop_layer;
 mod gcal;
 mod seasonal;
@@ -117,7 +118,10 @@ fn set_desktop_mode(
     let window = app
         .get_webview_window("main")
         .ok_or_else(|| "Main window tidak ditemukan".to_string())?;
-    let msg = desktop_layer::apply_desktop_mode(&window, mode)?;
+    let mut msg = desktop_layer::apply_desktop_mode(&window, mode)?;
+    if mode != DesktopMode::Windowed && autostart::enable_once(state.store.data_dir_path()) {
+        msg = "Wallpaper aktif, dan akan menyala otomatis bersama Windows".to_string();
+    }
     {
         let mut m = state.desktop_mode.lock().map_err(|_| "Lock error".to_string())?;
         *m = mode;
@@ -132,6 +136,17 @@ fn set_desktop_mode(
 #[tauri::command]
 fn get_monitors() -> Vec<(i32, i32, i32, i32)> {
     desktop_layer::get_monitors()
+}
+
+#[tauri::command]
+fn get_autostart() -> bool {
+    autostart::is_enabled()
+}
+
+#[tauri::command]
+fn set_autostart(state: State<AppState>, on: bool) -> Result<bool, String> {
+    autostart::set(state.store.data_dir_path(), on)?;
+    Ok(autostart::is_enabled())
 }
 
 #[tauri::command]
@@ -222,6 +237,9 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                             if let Ok(mut g) = st.desktop_mode.lock() {
                                 *g = mode;
                             }
+                            if mode != DesktopMode::Windowed {
+                                autostart::enable_once(st.store.data_dir_path());
+                            }
                             let mut s = st.store.load_settings();
                             s.desktop_mode = mode;
                             let _ = st.store.save_settings(&s);
@@ -272,6 +290,10 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Sudah menyala otomatis lalu ikonnya diklik lagi: cukup satu yang berjalan
+    if desktop_layer::already_running() {
+        return;
+    }
     tauri::Builder::default()
         .setup(|app| {
             let data_dir = app
@@ -294,7 +316,17 @@ pub fn run() {
 
             if let Some(win) = app.get_webview_window("main") {
                 if initial_mode != DesktopMode::Windowed {
-                    let _ = desktop_layer::apply_desktop_mode(&win, initial_mode);
+                    if desktop_layer::apply_desktop_mode(&win, initial_mode).is_err() {
+                        // Baru masuk Windows: desktop mungkin belum siap, coba lagi sebentar
+                        std::thread::spawn(move || {
+                            for _ in 0..15 {
+                                std::thread::sleep(std::time::Duration::from_secs(2));
+                                if desktop_layer::apply_desktop_mode(&win, initial_mode).is_ok() {
+                                    break;
+                                }
+                            }
+                        });
+                    }
                 }
             }
 
@@ -313,6 +345,8 @@ pub fn run() {
             set_desktop_mode,
             get_monitors,
             get_power_paused,
+            get_autostart,
+            set_autostart,
             get_data_dir,
             connect_google_calendar,
             sync_google_calendar,

@@ -9,6 +9,7 @@
     PanelsLeftRight,
     StickyNote as StickyIcon,
   } from "lucide-svelte";
+  import { getAutostart, setAutostart } from "../lib/ipc";
   import { RSI_THEME } from "../lib/themes";
   import type {
     AppSettings,
@@ -273,6 +274,23 @@
             })}
         />
       </div>
+
+      {#if isTauri}
+        <label class="flex items-center justify-between">
+          <span>Nyala otomatis bersama Windows</span>
+          {#await (settings.desktop_mode, getAutostart()) then on}
+            <input
+              type="checkbox"
+              checked={on}
+              onchange={async (e) => {
+                const box = e.currentTarget as HTMLInputElement;
+                // Tampilkan keadaan sebenarnya bila Windows menolak perubahan
+                box.checked = await setAutostart(box.checked).catch(() => !box.checked);
+              }}
+            />
+          {/await}
+        </label>
+      {/if}
     </div>
   </div>
 {/if}

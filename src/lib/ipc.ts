@@ -250,6 +250,14 @@ export async function saveCalendarEvents(
   writeLocalFallback(snap);
 }
 
+export async function getAutostart(): Promise<boolean> {
+  return isTauriRuntime() ? invoke<boolean>("get_autostart") : false;
+}
+
+export async function setAutostart(on: boolean): Promise<boolean> {
+  return isTauriRuntime() ? invoke<boolean>("set_autostart", { on }) : false;
+}
+
 export async function getPowerPaused(): Promise<boolean> {
   return isTauriRuntime() ? invoke<boolean>("get_power_paused") : false;
 }

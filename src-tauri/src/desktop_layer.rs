@@ -393,6 +393,29 @@ pub fn get_monitors() -> Vec<(i32, i32, i32, i32)> {
     }
 }
 
+/// Benar bila RetroDesk lain sudah berjalan; jendelanya dimunculkan.
+pub fn already_running() -> bool {
+    #[cfg(windows)]
+    unsafe {
+        use windows::core::w;
+        use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+        use windows::Win32::System::Threading::CreateMutexW;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            FindWindowW, SetForegroundWindow, ShowWindow, SW_SHOWNOACTIVATE,
+        };
+        // Handle sengaja tidak ditutup: berlaku selama aplikasi berjalan
+        let mutex = CreateMutexW(None, false, w!("Local\\com.retrodesk.pack"));
+        if mutex.is_ok() && GetLastError() == ERROR_ALREADY_EXISTS {
+            if let Ok(win) = FindWindowW(None, w!("RetroDesk Pack")) {
+                let _ = ShowWindow(win, SW_SHOWNOACTIVATE);
+                let _ = SetForegroundWindow(win);
+            }
+            return true;
+        }
+    }
+    false
+}
+
 /// `outer` menutupi seluruh `inner` (kiri, atas, kanan, bawah).
 #[cfg_attr(not(windows), allow(dead_code))]
 fn covers(outer: (i32, i32, i32, i32), inner: (i32, i32, i32, i32)) -> bool {

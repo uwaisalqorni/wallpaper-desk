@@ -1097,7 +1097,14 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     camera.bottom = -(view.y + view.h);
     camera.updateProjectionMatrix();
   }
-  const ro = new ResizeObserver(resize);
+  const ro = new ResizeObserver(() => {
+    resize();
+    // Mengubah ukuran mengosongkan kanvas; saat jeda tidak ada frame berikutnya
+    if (sm.ready) {
+      renderer.render(scene, camera);
+      coverCat();
+    }
+  });
   ro.observe(canvas);
   resize();
 
