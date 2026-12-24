@@ -81,7 +81,7 @@ Tanggal Hijriah dihitung perkiraan dan bisa dikoreksi ±2 hari di panel Suasana.
 - Pilihan kualitas di panel Suasana dan di Lively: Hemat (20 fps, 1,2 MP), Seimbang (30 fps, 2 MP, bawaan), Tinggi (60 fps, 4 MP).
 - Animasi berhenti saat aplikasi lain layar penuh atau dimaksimalkan, dan jalan lagi begitu wallpaper terlihat.
 - Hasil ukur (Intel UHD 730, 1080p): waktu gambar per frame Seimbang 11 ms siang dan 15 ms malam hujan, sama dengan versi sebelumnya; Hemat 7 dan 9 ms. Saat jeda GPU 0% dan CPU 0,4%. Memori aplikasi sekitar 470 MB.
-- Pratinjau baru, paket Lively, dan installer Windows versi 0.2.0 (`npx tauri build`, hasil di `src-tauri/target/release/bundle`).
+- Pratinjau baru, paket Lively, dan installer Windows versi 0.2.1 (`npx tauri build`, hasil di `src-tauri/target/release/bundle`).
 
 ## 4. Prioritas
 

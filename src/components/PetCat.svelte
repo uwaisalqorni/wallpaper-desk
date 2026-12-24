@@ -2,7 +2,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { playCatMeow } from "../lib/audio";
   import { rsi } from "../lib/rsi/state.svelte";
-  import { groundY, photoView } from "../lib/rsi/view";
+  import { CAT_Y, catCover, groundY, photoView } from "../lib/rsi/view";
   import type { CatConfig, CatFurPreset, ThemeDefinition } from "../lib/types";
 
   interface Props {
@@ -84,7 +84,6 @@
   const palette = $derived(FUR_COLORS[cat.fur_preset] ?? FUR_COLORS.oren);
 
   // Kucing berpijak di tepi trotoar pada foto, di ukuran layar berapa pun
-  const SIDEWALK_Y = 749;
   const CAT_HEIGHT = 32; // px foto; orang dewasa sekitar 72
   const WALK_SPEED = 42; // px layar per detik
   let winW = $state(window.innerWidth);
@@ -94,9 +93,15 @@
     const view = photoView(winW, winH);
     const k = winW / view.w;
     const photoX = view.x + (cat.x_percent / 100) * view.w;
-    return { top: (groundY(SIDEWALK_Y, photoX) - view.y) * k, size: Math.max(26, CAT_HEIGHT * k) };
+    return { top: (groundY(CAT_Y, photoX) - view.y) * k, size: Math.max(26, CAT_HEIGHT * k) };
   });
   const dim = $derived(rsi.status.isNight ? "brightness(0.8) saturate(0.85)" : "none");
+
+  let coverEl = $state<HTMLCanvasElement | null>(null);
+  $effect(() => {
+    catCover.canvas = coverEl;
+    return () => (catCover.canvas = null);
+  });
 
   let aiInterval: ReturnType<typeof setInterval> | null = null;
   let blinkInterval: ReturnType<typeof setInterval> | null = null;
@@ -315,6 +320,12 @@
         </g>
       {/if}
     </svg>
+    <!-- Bagian kendaraan & orang yang lewat di depan kucing (digambar engine) -->
+    <canvas
+      bind:this={coverEl}
+      class="pointer-events-none absolute"
+      style={`left: 4px; bottom: -4px; width: ${(spot.size * 110) / 80 + 8}px; height: ${spot.size + 8}px;`}
+    ></canvas>
   </div>
 {/if}
 

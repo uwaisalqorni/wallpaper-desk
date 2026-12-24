@@ -1,6 +1,6 @@
 [package]
 name = "retrodesk-pack"
-version = "0.2.0"
+version = "0.2.1"
 description = "RetroDesk Pack — Interactive Aesthetic Windows Desktop Wallpaper"
 authors = ["RetroDesk"]
 edition = "2021"

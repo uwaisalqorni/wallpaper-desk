@@ -4,6 +4,14 @@ export const IMG_W = 1659;
 export const IMG_H = 948;
 export const HORIZON_Y = 575;
 
+/** Tepi trotoar tempat kucing berpijak. */
+export const CAT_Y = 749;
+/**
+ * Kucing adalah elemen DOM di atas adegan. Kanvas ini menempel di atas tubuhnya;
+ * engine menggambar ulang di sana kendaraan & orang yang berada di depan kucing.
+ */
+export const catCover = { canvas: null as HTMLCanvasElement | null };
+
 /** Bagian foto (px) yang tampak pada layar w × h, setara object-fit: cover. */
 export function photoView(w: number, h: number) {
   const aspect = w / h;

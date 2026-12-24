@@ -46,7 +46,7 @@ import {
 import { createFireworks } from "./fireworks";
 import { activeSeason, anniversaryFireworks, isNewYearSeason, newYearFireworks, previewYear, type Season } from "./season";
 import { QUALITY, rsi, TIME_HOURS, type WeatherKind } from "./state.svelte";
-import { groundY, HORIZON_Y, IMG_H, IMG_W, photoView } from "./view";
+import { CAT_Y, catCover, groundY, HORIZON_Y, IMG_H, IMG_W, photoView } from "./view";
 
 export const PHOTO_URL: string = photoUrl;
 const DOOR_Y = 708;
@@ -979,6 +979,72 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     [v.head, v.beam, v.tail, v.headRefl, v.tailRefl, ...v.beacons].forEach((g) => disposeMesh(g.mesh));
   }
 
+  // ------------------------------------------------------------ penutup kucing
+  type Sprite = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  let coverDirty = false;
+
+  /** Gambar ulang di atas kucing semua yang berdiri lebih dekat ke penonton. */
+  function coverCat() {
+    const el = catCover.canvas;
+    const box = el?.getBoundingClientRect();
+    if (!el || !box || box.width < 1) return;
+    const r = canvas.width / Math.max(1, canvas.clientWidth);
+    const k = canvas.width / (camera.right - camera.left); // px kanvas per px foto
+    const w = Math.ceil(box.width * r);
+    const h = Math.ceil(box.height * r);
+    const x0 = camera.left + (box.left * r) / k;
+    const y0 = -camera.top + (box.top * r) / k;
+    const x1 = x0 + w / k;
+    const y1 = y0 + h / k;
+    const catY = groundY(CAT_Y, (x0 + x1) / 2);
+
+    const front: Array<[Sprite, number]> = []; // [sprite, jangkar: 0 bawah, 0.5 tengah]
+    const add = (m: Sprite, anchor: number) => {
+      const top = -m.position.y - m.scale.y * (1 - anchor);
+      const half = m.scale.x / 2;
+      if (m.position.x + half > x0 && m.position.x - half < x1 && top < y1 && top + m.scale.y > y0) front.push([m, anchor]);
+    };
+    for (const v of vehs) {
+      if (v.dead) continue;
+      add(v.body, 0);
+      v.wheels.forEach((wm) => add(wm, 0.5));
+    }
+    for (const p of peds) {
+      if (p.dead || p.y <= catY) continue;
+      add(p.mesh, 0);
+      if (p.umb) add(p.umb, 0);
+    }
+    if (!front.length && !coverDirty) return;
+    const c = el.getContext("2d");
+    if (!c) return;
+    if (el.width !== w || el.height !== h) {
+      el.width = w;
+      el.height = h;
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+    c.clearRect(0, 0, w, h);
+    coverDirty = front.length > 0;
+    if (!coverDirty) return;
+    // Siluet dulu, lalu isi dengan piksel adegan yang baru saja dirender
+    for (const [m, anchor] of front) {
+      const u = m.material.uniforms;
+      const img = (u.map.value as THREE.Texture).image as HTMLCanvasElement;
+      const f = u.uFrame.value as THREE.Vector4;
+      const { x: sw, y: sh } = m.scale;
+      c.setTransform(k, 0, 0, k, (m.position.x - x0) * k, (-m.position.y - y0) * k);
+      c.rotate(-m.rotation.z);
+      if (u.uFlip.value > 0.5) c.scale(-1, 1);
+      c.globalAlpha = u.uOpacity.value;
+      c.drawImage(img, f.x * img.width, (1 - f.y - f.w) * img.height, f.z * img.width, f.w * img.height, -sw / 2, -sh * (1 - anchor), sw, sh);
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-in";
+    c.drawImage(canvas, box.left * r, box.top * r, w, h, 0, 0, w, h);
+  }
+
   // ------------------------------------------------------------ petir
   function drawBolt() {
     const c = boltCtx;
@@ -1070,6 +1136,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     last = now;
     step(dt);
     renderer.render(scene, camera);
+    coverCat();
   }
 
   function step(dt: number) {
