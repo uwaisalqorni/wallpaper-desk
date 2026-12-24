@@ -142,7 +142,6 @@ export interface ThemeDefinition {
   textPrimary: string;
   textMuted: string;
   clockVariant: ClockVariant;
-  catZoneYPercent: number;
   stickyPalette: string[];
   /** Palet widget pengganti saat adegan sedang malam (tema dinamis). */
   nightVariant?: Partial<

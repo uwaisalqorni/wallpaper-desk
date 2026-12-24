@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
   import { playCatMeow } from "../lib/audio";
+  import { rsi } from "../lib/rsi/state.svelte";
+  import { groundY, photoView } from "../lib/rsi/view";
   import type { CatConfig, CatFurPreset, ThemeDefinition } from "../lib/types";
 
   interface Props {
@@ -81,6 +83,21 @@
 
   const palette = $derived(FUR_COLORS[cat.fur_preset] ?? FUR_COLORS.oren);
 
+  // Kucing berpijak di tepi trotoar pada foto, di ukuran layar berapa pun
+  const SIDEWALK_Y = 749;
+  const CAT_HEIGHT = 32; // px foto; orang dewasa sekitar 72
+  const WALK_SPEED = 42; // px layar per detik
+  let winW = $state(window.innerWidth);
+  let winH = $state(window.innerHeight);
+  let glideMs = $state(0);
+  const spot = $derived.by(() => {
+    const view = photoView(winW, winH);
+    const k = winW / view.w;
+    const photoX = view.x + (cat.x_percent / 100) * view.w;
+    return { top: (groundY(SIDEWALK_Y, photoX) - view.y) * k, size: Math.max(26, CAT_HEIGHT * k) };
+  });
+  const dim = $derived(rsi.status.isNight ? "brightness(0.8) saturate(0.85)" : "none");
+
   let aiInterval: ReturnType<typeof setInterval> | null = null;
   let blinkInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -103,10 +120,11 @@
         const delta = (Math.random() - 0.5) * 14;
         const next = Math.max(8, Math.min(92, cat.x_percent + delta));
         facingRight = next >= cat.x_percent;
+        glideMs = ((Math.abs(next - cat.x_percent) / 100) * winW * 1000) / WALK_SPEED;
         onMoveX(next);
         setTimeout(() => {
           if (moodState === "walking") moodState = "idle";
-        }, 1600);
+        }, glideMs);
       }
     }, 5500);
   });
@@ -154,6 +172,7 @@
   function onPointerDown(e: PointerEvent) {
     dragging = true;
     movedDuringDrag = false;
+    glideMs = 0;
     dragStartX = e.clientX;
     dragStartPercent = cat.x_percent;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -183,6 +202,35 @@
   }
 </script>
 
+<svelte:window bind:innerWidth={winW} bind:innerHeight={winH} />
+
+{#snippet head(x: number, y: number, asleep: boolean)}
+  <g transform={`translate(${x} ${y})`}>
+    <path d="M-9 -4L-9.5 -16L-1.5 -9.5ZM9 -4L9.5 -16L1.5 -9.5Z" fill={palette.body} />
+    <path d="M-7.6 -7L-8 -13L-3.4 -9.4ZM7.6 -7L8 -13L3.4 -9.4Z" fill={palette.ear} />
+    <ellipse rx="11.5" ry="10" fill="url(#cat-fur)" />
+    {#if cat.fur_preset === "siamese"}
+      <ellipse cx="1.5" cy="2" rx="7" ry="6" fill={palette.stripe} opacity="0.75" />
+    {:else}
+      <ellipse cx="1.5" cy="4" rx="5.4" ry="4" fill={palette.belly} />
+    {/if}
+    {#if cat.fur_preset === "oren" || cat.fur_preset === "abu"}
+      <path d="M-3 -9.4L-2.4 -5.4M0.4 -9.8L0.4 -5.6M3.8 -9.4L3.2 -5.4" stroke={palette.stripe} stroke-width="1.5" stroke-linecap="round" />
+    {:else if cat.fur_preset === "calico"}
+      <path d="M-11 -2C-11 -8 -6 -10 -1 -9.8C-1 -5 -5 -1 -11 -2Z" fill={palette.stripe} />
+    {/if}
+    {#if asleep || blinking || moodState === "happy"}
+      <path d="M-5.6 -0.4Q-3.6 1.4 -1.8 -0.4M4 -0.4Q5.8 1.4 7.4 -0.4" fill="none" stroke="#1b1a1f" stroke-width="1.3" stroke-linecap="round" />
+    {:else}
+      <ellipse cx="-3.6" cy="-0.8" rx="1.8" ry="2.1" fill="#c9b23c" />
+      <ellipse cx="5.6" cy="-0.8" rx="1.8" ry="2.1" fill="#c9b23c" />
+      <ellipse cx="-3.3" cy="-0.8" rx="0.9" ry="1.9" fill="#121014" />
+      <ellipse cx="5.9" cy="-0.8" rx="0.9" ry="1.9" fill="#121014" />
+    {/if}
+    <path d="M0.2 2.2L2.8 2.2L1.5 3.8Z" fill={palette.nose} />
+  </g>
+{/snippet}
+
 {#if cat.enabled}
   <div
     role="button"
@@ -192,124 +240,105 @@
     onpointermove={onPointerMove}
     onpointerup={onPointerUp}
     onkeydown={(e) => e.key === "Enter" && triggerPet()}
-    class="group fixed z-30 flex -translate-x-1/2 -translate-y-full cursor-pointer flex-col items-center select-none transition-[left] duration-1000 ease-in-out"
-    style={`left: ${cat.x_percent}%; top: ${theme.catZoneYPercent + 10}%;`}
+    class="group fixed z-30 -translate-x-1/2 -translate-y-full cursor-pointer px-2 pt-2 outline-none select-none"
+    style={`left: ${cat.x_percent}%; top: ${spot.top}px; transition: left ${glideMs}ms linear, top ${glideMs}ms linear;`}
   >
-    <!-- Floating hearts -->
     {#each hearts as h (h)}
-      <span class="animate-heart-rise pointer-events-none absolute -top-6 text-base">
-        ❤️
-      </span>
+      <span class="animate-heart-rise pointer-events-none absolute -top-4 left-1/2 text-sm">❤️</span>
     {/each}
 
-    <!-- Speech bubble -->
-    {#if bubble}
-      <div
-        class="mb-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold shadow-md backdrop-blur-md"
-        style={`background: ${theme.widgetBg}; border-color: ${theme.widgetBorder}; color: ${theme.textPrimary};`}
-      >
-        {bubble}
-      </div>
-    {/if}
-
-    <!-- Animated SVG Cat -->
-    <svg
-      viewBox="0 0 120 105"
-      class={`h-24 w-28 drop-shadow-md transition-transform duration-300 ${
-        moodState === "happy" ? "-translate-y-1.5 scale-105" : ""
+    <!-- Nama muncul saat disentuh kursor, agar trotoar tetap bersih -->
+    <div
+      class={`pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-md backdrop-blur-md transition-opacity duration-200 ${
+        bubble ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
       }`}
-      style={`transform: scaleX(${facingRight ? 1 : -1});`}
+      style={`background: ${theme.widgetBg}; border-color: ${theme.widgetBorder}; color: ${theme.textPrimary};`}
     >
-      <!-- Soft shadow on desk -->
-      <ellipse cx="58" cy="96" rx="34" ry="6" fill="rgba(0,0,0,0.22)" />
+      {bubble ?? `🐾 ${cat.name}`}
+    </div>
 
-      <!-- Tail -->
-      <path
-        d="M84,78 Q108,65 102,42 Q99,32 92,37"
-        fill="none"
-        stroke={palette.body}
-        stroke-width="10"
-        stroke-linecap="round"
-        class={paused || moodState === "sleeping" ? "" : "animate-tail-wag"}
-      />
+    <svg
+      viewBox="0 0 110 80"
+      class={`block transition-transform duration-300 ${paused ? "cat-still" : ""}`}
+      style={`height: ${spot.size}px; width: ${(spot.size * 110) / 80}px; filter: ${dim}; transform: scaleX(${facingRight ? 1 : -1}) translateY(${moodState === "happy" ? -3 : 0}px);`}
+    >
+      <defs>
+        <linearGradient id="cat-fur" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color={`color-mix(in srgb, ${palette.body} 84%, white)`} />
+          <stop offset="0.45" stop-color={palette.body} />
+          <stop offset="1" stop-color={`color-mix(in srgb, ${palette.body} 68%, black)`} />
+        </linearGradient>
+        <radialGradient id="cat-shadow">
+          <stop offset="0" stop-color="#000" stop-opacity="0.5" />
+          <stop offset="1" stop-color="#000" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="52" cy="75" rx="42" ry="5" fill="url(#cat-shadow)" />
 
       {#if moodState === "sleeping"}
-        <!-- Curled sleeping cat -->
         <g class="animate-cat-breathe">
-          <ellipse cx="58" cy="76" rx="32" ry="19" fill={palette.body} />
-          <ellipse cx="52" cy="80" rx="18" ry="10" fill={palette.belly} opacity="0.7" />
-          <circle cx="38" cy="68" r="18" fill={palette.body} />
-          <polygon points="24,57 26,41 37,52" fill={palette.body} />
-          <polygon points="41,52 51,41 53,57" fill={palette.body} />
-          <polygon points="26,54 27,45 34,52" fill={palette.ear} />
-          <polygon points="43,52 49,45 51,54" fill={palette.ear} />
-          <!-- Closed sleepy eyes -->
-          <path d="M29,68 Q33,71 37,68" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round" />
-          <path d="M41,68 Q45,71 49,68" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round" />
-          <text x="58" y="45" fill={theme.accent} font-size="11" font-weight="bold">zZz</text>
+          <path d="M20 66C18 50 36 44 54 45C74 46 88 54 86 66C84 76 26 78 20 66Z" fill="url(#cat-fur)" />
+          {#if cat.fur_preset === "calico"}<ellipse cx="42" cy="54" rx="11" ry="6" fill={palette.stripe} />{/if}
+          {@render head(76, 62, true)}
+          <path d="M22 68C34 77 54 77 68 73" fill="none" stroke={`color-mix(in srgb, ${palette.body} 82%, black)`} stroke-width="7" stroke-linecap="round" />
         </g>
+      {:else if moodState === "walking" || dragging}
+        {@const far = `color-mix(in srgb, ${palette.body} 62%, black)`}
+        <g stroke-width="6.4" stroke-linecap="round" fill="none">
+          <path class="cat-leg cat-leg-b" d="M34 52L33 73" stroke={far} />
+          <path class="cat-leg cat-leg-a" d="M74 52L74 73" stroke={far} />
+          <path d="M22 46C10 42 6 28 12 14" stroke={palette.body} stroke-width="5.6" class="animate-tail-wag" style="transform-origin: 100% 100%;" />
+        </g>
+        <path d="M19 47C19 35 34 33 50 35C62 36 72 32 80 36C87 42 83 56 72 58C58 61 38 61 27 58C21 56 19 52 19 47Z" fill="url(#cat-fur)" />
+        {#if cat.fur_preset === "oren" || cat.fur_preset === "abu"}
+          <path d="M36 35L37 46M45 35L46 47M54 36L54 47M63 35.6L62 45" stroke={palette.stripe} stroke-width="2.4" stroke-linecap="round" opacity="0.8" />
+        {:else if cat.fur_preset === "calico"}
+          <path d="M30 35C40 32 48 34 52 36C50 46 36 48 30 42Z" fill={palette.stripe} />
+        {/if}
+        <g stroke-width="6.8" stroke-linecap="round" fill="none">
+          <path class="cat-leg cat-leg-a" d="M29 51L28 73" stroke={palette.body} />
+          <path class="cat-leg cat-leg-b" d="M76 51L77 73" stroke={cat.fur_preset === "tuxedo" ? palette.belly : palette.body} />
+        </g>
+        {@render head(88, 30, false)}
       {:else}
-        <!-- Sitting/Walking Cat Body -->
-        <g class={paused ? "" : "animate-cat-breathe"}>
-          <!-- Torso -->
-          <ellipse cx="60" cy="72" rx="25" ry="22" fill={palette.body} />
-          <ellipse cx="56" cy="75" rx="14" ry="16" fill={palette.belly} />
-
-          <!-- Calico patches / stripes -->
-          {#if cat.fur_preset === "calico"}
-            <circle cx="72" cy="68" r="9" fill="#E87D2E" />
-            <circle cx="48" cy="80" r="7" fill="#2A2B36" />
-          {:else if cat.fur_preset === "oren"}
-            <path d="M68,62 Q78,66 72,74" fill="none" stroke={palette.stripe} stroke-width="3" stroke-linecap="round" />
-            <path d="M66,73 Q77,77 70,84" fill="none" stroke={palette.stripe} stroke-width="3" stroke-linecap="round" />
+        <path d="M36 70C22 76 14 68 20 58" fill="none" stroke={palette.body} stroke-width="6" stroke-linecap="round" class="animate-tail-wag" style="transform-origin: 100% 100%;" />
+        <g class="animate-cat-breathe">
+          <path d="M32 75C25 60 33 44 48 35C60 29 69 38 70 50L73 75Z" fill="url(#cat-fur)" />
+          <path d="M60 40C68 42 70 54 69 64C64 62 58 52 60 40Z" fill={palette.belly} />
+          {#if cat.fur_preset === "oren" || cat.fur_preset === "abu"}
+            <path d="M39 45L46 50M35 53L43 57M33 61L41 64" stroke={palette.stripe} stroke-width="2.6" stroke-linecap="round" opacity="0.8" />
+          {:else if cat.fur_preset === "calico"}
+            <path d="M36 47C44 40 50 44 48 54C44 60 34 60 32 56Z" fill={palette.stripe} />
           {/if}
-
-          <!-- Front Paws -->
-          <ellipse cx="47" cy="91" rx="7" ry="4.5" fill={palette.belly} />
-          <ellipse cx="66" cy="91" rx="7" ry="4.5" fill={palette.belly} />
-
-          <!-- Head -->
-          <circle cx="52" cy="43" r="22" fill={palette.body} />
-          {#if cat.fur_preset === "siamese"}
-            <ellipse cx="52" cy="47" rx="13" ry="10" fill={palette.stripe} opacity="0.72" />
-          {/if}
-
-          <!-- Ears -->
-          <polygon points="33,31 31,11 45,23" fill={palette.body} />
-          <polygon points="59,23 73,11 71,31" fill={palette.body} />
-          <polygon points="35,28 34,15 43,23" fill={palette.ear} />
-          <polygon points="61,23 70,15 69,28" fill={palette.ear} />
-
-          <!-- Eyes -->
-          {#if blinking || moodState === "happy"}
-            <path d="M40,42 Q44,38 48,42" fill="none" stroke="#1E293B" stroke-width="2.4" stroke-linecap="round" />
-            <path d="M56,42 Q60,38 64,42" fill="none" stroke="#1E293B" stroke-width="2.4" stroke-linecap="round" />
-          {:else}
-            <circle cx="44" cy="42" r="3.4" fill="#1E293B" />
-            <circle cx="60" cy="42" r="3.4" fill="#1E293B" />
-            <circle cx="43" cy="40.8" r="1.2" fill="#FFFFFF" />
-            <circle cx="59" cy="40.8" r="1.2" fill="#FFFFFF" />
-          {/if}
-
-          <!-- Nose & Mouth -->
-          <polygon points="50,47 54,47 52,50" fill={palette.nose} />
-          <path d="M48,51 Q52,54 52,50 Q52,54 56,51" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" />
-
-          <!-- Blush when happy -->
-          {#if moodState === "happy"}
-            <ellipse cx="38" cy="47" rx="3.5" ry="2" fill="#FB7185" opacity="0.55" />
-            <ellipse cx="66" cy="47" rx="3.5" ry="2" fill="#FB7185" opacity="0.55" />
-          {/if}
+          <path d="M66 54L67 73M59 58L60 74" stroke={cat.fur_preset === "tuxedo" ? palette.belly : palette.body} stroke-width="6" stroke-linecap="round" />
+          {@render head(64, 24, false)}
         </g>
       {/if}
     </svg>
-
-    <!-- Cat Name Tag -->
-    <div
-      class="-mt-1 rounded-full border px-2 py-0.5 text-[10px] font-bold opacity-85 shadow-sm transition group-hover:opacity-100"
-      style={`background: ${theme.widgetBg}; border-color: ${theme.widgetBorder}; color: ${theme.textPrimary};`}
-    >
-      🐾 {cat.name}
-    </div>
   </div>
 {/if}
+
+<style>
+  .cat-leg {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    animation: cat-step 0.62s ease-in-out infinite alternate;
+  }
+  .cat-leg-a {
+    --swing: 22deg;
+  }
+  .cat-leg-b {
+    --swing: -22deg;
+  }
+  .cat-still :global(*) {
+    animation-play-state: paused;
+  }
+  @keyframes cat-step {
+    from {
+      transform: rotate(var(--swing));
+    }
+    to {
+      transform: rotate(calc(var(--swing) * -1));
+    }
+  }
+</style>

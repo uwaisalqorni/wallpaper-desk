@@ -11,7 +11,6 @@ export const RSI_THEME: ThemeDefinition = {
   textPrimary: "#15302A",
   textMuted: "#4B6A62",
   clockVariant: "digital",
-  catZoneYPercent: 82,
   stickyPalette: ["#FFF3A1", "#D4F5E8", "#FFE0C7", "#DCEBFF"],
   nightVariant: {
     isDark: true,

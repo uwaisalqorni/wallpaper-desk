@@ -10,42 +10,48 @@ import maskBUrl from "../../assets/rsi/masks_b.png?inline";
 import photoUrl from "../../assets/rsi/photo.webp?inline";
 import { computeAtmosphere, type Atmosphere, type RGB } from "./atmosphere";
 import { baseFrag, fullscreenVert, glowFrag, rainFrag, spriteFrag, spriteVert } from "./shaders";
+import { createBirds } from "./birds";
 import {
   buildPersonAtlas,
   buildUmbrellaAtlas,
-  buildVehicle,
-  buildWheelAtlas,
   buildWheelchairAtlas,
   FRAME_H,
   FRAME_W,
   FRAMES_PER_LOOK,
+  FRONT_FRAMES,
   GROUND_Y,
   GUARD_LOOK,
   LOOKS,
   MEDIC_LOOK,
   PERSON_M,
   PERSON_PX,
+  SIDE_FRAMES,
   UMB_H,
   UMB_W,
   UMBRELLA_COLORS,
-  vehicleSpriteSize,
   WC_FRAMES,
+  WC_ORIGIN,
   WC_W,
+} from "./people";
+import {
+  buildVehicle,
+  buildWheelAtlas,
+  vehicleSpriteSize,
+  WHEEL_TILES,
   type VehicleKind,
   type VehicleVariant,
-} from "./sprites";
+} from "./vehicles";
 import { createFireworks } from "./fireworks";
 import { isNewYearSeason, newYearFireworks } from "./season";
 import { rsi, TIME_HOURS, type WeatherKind } from "./state.svelte";
+import { groundY, HORIZON_Y, IMG_H, IMG_W, photoView } from "./view";
 
 export const PHOTO_URL: string = photoUrl;
-export const IMG_W = 1659;
-export const IMG_H = 948;
-const HORIZON_Y = 575;
 const DOOR_Y = 708;
 const SIDEWALK_YS = [740, 745, 750];
 const CURB_Y = 757;
 const STOP_LINE_X = 1325;
+const DOOR_X = 828;
 const LANES = [
   { base: 786, dir: 1 },
   { base: 874, dir: -1 },
@@ -57,13 +63,8 @@ const pick = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ppmAt = (y: number) => 34 + 0.25 * (y - 707);
 
-function roadOff(x: number) {
-  const d = x - 760;
-  return d < 0 ? -1.73e-5 * d * d : -3.46e-5 * d * d;
-}
 function laneY(lane: number, x: number) {
-  const f = Math.max(0.62, 1 + roadOff(x) / 236);
-  return HORIZON_Y + (LANES[lane].base - HORIZON_Y) * f;
+  return groundY(LANES[lane].base, x);
 }
 function laneSlope(lane: number, x: number) {
   return (laneY(lane, x + 2) - laneY(lane, x - 2)) / 4;
@@ -106,6 +107,8 @@ interface Veh {
   v: number;
   v0: number;
   wheelAng: number;
+  /** Badan menunduk saat mengerem, mendongak saat menarik gas (radian). */
+  pitch: number;
   dropX: number | null;
   dwell: number;
   dropped: boolean;
@@ -212,6 +215,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
   };
   const uRes = new THREE.Vector2(IMG_W, IMG_H);
   const fireworks = createFireworks(scene, textures.maskA, uRes);
+  const birds = createBirds(scene, textures.maskA, uRes, IMG_W);
   const baseUniforms = {
     uFwPos: { value: fireworks.lightPos },
     uFwCol: { value: fireworks.lightCol },
@@ -258,6 +262,8 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     uFlash: { value: 0 },
     uBolt: { value: 0 },
     uTraffic: { value: new THREE.Vector3(0, 0, 1) },
+    uWind: { value: 0.8 },
+    uDoor: { value: 0 },
   };
   const baseMat = new THREE.ShaderMaterial({
     uniforms: baseUniforms,
@@ -310,6 +316,8 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
         uFogAmt: { value: 0 },
         uOpacity: { value: 1 },
         uReflect: { value: reflect ? 1 : 0 },
+        uShadow: { value: 0 },
+        uShear: { value: 0 },
       },
       vertexShader: spriteVert,
       fragmentShader: spriteFrag,
@@ -357,7 +365,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
   const variantPool: Record<VehicleKind, Array<{ v: VehicleVariant; tex: THREE.Texture }>> = {
     motor: [],
     mpv: [],
-    sedan: [],
+    hatch: [],
     angkot: [],
     ambulance: [],
     pickup: [],
@@ -365,19 +373,19 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
   const addVariant = (v: VehicleVariant) => {
     variantPool[v.kind].push({ v, tex: rawTexture(v.canvas, { mip: true }) });
   };
-  const MOTOR_COL = ["#d0262d", "#1d1d22", "#f2f2f0", "#2a62c4", "#e07020", "#c0c4c9", "#2f8a5a"];
-  const JACKETS = ["#2d3f5c", "#5a3a2a", "#1f1f24", "#7a1f2a", "#3d5a3a", "#6b6f78", "#2a6ab0"];
-  const HELMETS = ["#d33", "#111", "#f4f4f4", "#1f5fc8", "#f0b020", "#7a7f88"];
+  const MOTOR_COL = ["#d0262d", "#25272c", "#dcdedd", "#2a62c4", "#c9651f", "#b4b9be", "#22242a"];
+  const JACKETS = ["#2d3f5c", "#5a3a2a", "#1f1f24", "#7a1f2a", "#3d5a3a", "#6b6f78", "#1f8a4a"];
+  const HELMETS = ["#c93030", "#1a1a1c", "#e6e6e2", "#1f5fc8", "#e0a020", "#7a7f88", "#1f8a4a"];
   MOTOR_COL.forEach((c, i) => {
-    addVariant(buildVehicle("motor", c, { riderJacket: JACKETS[i % JACKETS.length], helmet: HELMETS[i % HELMETS.length], passenger: i % 3 === 1 }));
+    addVariant(buildVehicle("motor", c, { jacket: JACKETS[i % JACKETS.length], helmet: HELMETS[i % HELMETS.length], passenger: i % 3 === 1, bebek: i % 3 === 2 }));
   });
-  ["#c9ccd1", "#f2f2f0", "#1d1f24", "#8a1c22", "#5b6470", "#2b4a7a"].forEach((c) => addVariant(buildVehicle("mpv", c)));
-  ["#f2f2f0", "#1d1f24", "#b5b9bf", "#7a2230"].forEach((c) => addVariant(buildVehicle("sedan", c)));
+  ["#b9bdc1", "#dcdedd", "#24272c", "#7d1d23", "#1f4650", "#5f676e"].forEach((c) => addVariant(buildVehicle("mpv", c)));
+  ["#dcdedd", "#b3262c", "#c4c8cb", "#c78a1e"].forEach((c) => addVariant(buildVehicle("hatch", c)));
   for (const mirror of [false, true]) {
     addVariant(buildVehicle("angkot", "#2f86d8", { mirror }));
-    addVariant(buildVehicle("ambulance", "#f4f5f2", { mirror }));
+    addVariant(buildVehicle("ambulance", "#b4babf", { mirror }));
   }
-  addVariant(buildVehicle("pickup", "#d9dbe0"));
+  addVariant(buildVehicle("pickup", "#cfd2d4"));
   addVariant(buildVehicle("pickup", "#2c5e9e"));
 
   // ------------------------------------------------------------ status simulasi
@@ -425,6 +433,8 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
   let boltLevel = 0;
   let nextStrike = 4;
   let trafficT = 0;
+  let doorLevel = 0;
+  let doorHold = 0;
   let statusTimer = 0;
   let simTime = 0;
 
@@ -618,13 +628,37 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     if (p.seg >= p.path.length - 1) p.dead = true;
   }
 
+  // Matahari ada di atas-belakang gedung: bayangan jatuh ke arah penonton
+  const sun = { ped: 0, veh: 0, cot: 0, x: 0 };
+  function updateSun() {
+    const e = Math.max(atm.sunElev, 8);
+    const k = sm.sunVis * (1 - sm.fog) * 0.5;
+    // Saat matahari rendah, trotoar & jalan ikut teduh oleh gedung
+    sun.ped = k * clamp((atm.sunElev - 22) / 16, 0, 1);
+    sun.veh = k * clamp((atm.sunElev - 12) / 14, 0, 1);
+    sun.cot = Math.min(2.2, 1 / Math.tan((e * Math.PI) / 180));
+    sun.x = atm.sunX * IMG_W;
+  }
+  function castShadow(mesh: Ped["refl"], x: number, y: number, w: number, h: number, below: number, opacity: number) {
+    const u = mesh.material.uniforms;
+    const len = 0.07 + sun.cot * 0.15;
+    const away = clamp((x - sun.x) / 700, -1, 1) * (0.1 + sun.cot * 0.5) * h;
+    u.uShadow.value = 1;
+    u.uOpacity.value = opacity;
+    u.uShear.value = -away / w;
+    mesh.position.set(x, -(y - below * len), 0);
+    mesh.scale.set(w, h * len, 1);
+    mesh.renderOrder = 60;
+  }
+
   function renderPed(p: Ped, light: RGB, fogAmt: number, wetK: number) {
     const ppm = ppmAt(p.y);
     const m = p.mesh.material.uniforms;
     let frame = 0;
-    if (p.view === "side") frame = p.idle ? 2 : Math.floor(p.phase * 8) % 8;
-    else if (p.view === "front") frame = p.idle ? 8 : 8 + (Math.floor(p.phase * 4) % 4);
-    else frame = 12 + (Math.floor(p.phase * 4) % 4);
+    const step = Math.floor(p.phase * FRONT_FRAMES) % FRONT_FRAMES;
+    if (p.view === "side") frame = p.idle ? 0 : Math.floor(p.phase * SIDE_FRAMES) % SIDE_FRAMES;
+    else if (p.view === "front") frame = SIDE_FRAMES + (p.idle ? 0 : step);
+    else frame = SIDE_FRAMES + FRONT_FRAMES + step;
     let w: number;
     let h: number;
     let ox = 0;
@@ -633,7 +667,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
       m.uFrame.value.set(f / WC_FRAMES, 1 - (p.wc + 1) / 3, 1 / WC_FRAMES, 1 / 3);
       w = (WC_W / FRAME_PPM) * ppm;
       h = (FRAME_H / FRAME_PPM) * ppm;
-      ox = ((WC_W / 2 - 36) / FRAME_PPM) * ppm * (p.dir >= 0 ? 1 : -1);
+      ox = ((WC_W / 2 - WC_ORIGIN) / FRAME_PPM) * ppm * (p.dir >= 0 ? 1 : -1);
     } else {
       const rows = LOOKS.length;
       m.uFrame.value.set(frame / FRAMES_PER_LOOK, 1 - (p.look + 1) / rows, 1 / FRAMES_PER_LOOK, 1 / rows);
@@ -651,8 +685,15 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     p.mesh.renderOrder = 100 + p.y;
 
     const r = p.refl.material.uniforms;
-    p.refl.visible = wetK > 0.12;
-    if (p.refl.visible) {
+    const sunK = wetK > 0.12 ? 0 : sun.ped;
+    p.refl.visible = wetK > 0.12 || sunK > 0.03;
+    if (sunK > 0.03) {
+      r.uFrame.value.copy(m.uFrame.value);
+      r.uFlip.value = flip;
+      castShadow(p.refl, p.x + ox, p.y, w, h, below, sunK * p.opacity);
+    } else if (p.refl.visible) {
+      r.uShadow.value = 0;
+      r.uShear.value = 0;
       r.uFrame.value.copy(m.uFrame.value);
       r.uFlip.value = flip;
       r.uLight.value.copy(m.uLight.value);
@@ -689,7 +730,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     const r = Math.random();
     if (r < 0.46) return "motor";
     if (r < 0.66) return "mpv";
-    if (r < 0.76) return "sedan";
+    if (r < 0.76) return "hatch";
     if (r < 0.86) return "angkot";
     if (r < 0.94) return "pickup";
     return lane === 0 || Math.random() < 0.4 ? "ambulance" : "mpv";
@@ -717,7 +758,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     scene.add(refl);
     const wheels = spec.wheels.map(() => {
       const wm = new THREE.Mesh(gCenter, spriteMat(textures.wheels));
-      wm.material.uniforms.uFrame.value.set(kind === "motor" ? 0.5 : 0, 0, 0.5, 1);
+      wm.material.uniforms.uFrame.value.set(spec.wheelTile / WHEEL_TILES, 0, 1 / WHEEL_TILES, 1);
       scene.add(wm);
       return wm;
     });
@@ -737,6 +778,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
       v: v0,
       v0,
       wheelAng: 0,
+      pitch: 0,
       dropX,
       dwell: 0,
       dropped: false,
@@ -795,7 +837,9 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
           }
         }
         const acc = vt > v.v ? 2.2 : 5.5;
-        v.v += clamp(vt - v.v, -acc * dt, acc * dt);
+        const dv = clamp(vt - v.v, -acc * dt, acc * dt);
+        v.v += dv;
+        v.pitch += (clamp((dv / Math.max(dt, 0.001)) * 0.0035, -0.016, 0.008) - v.pitch) * Math.min(1, dt * 5);
         v.brake = vt < v.v - 0.15 || (v.v < 0.25 && vt < 0.3);
         v.x += v.dir * v.v * ppm * dt;
         v.wheelAng += (v.v * dt) / v.variant.spec.wheelR;
@@ -840,17 +884,24 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     b.uFogAmt.value = fogAmt;
     v.body.position.set(v.x, -(cy + size.bottom * ppm), 0);
     v.body.scale.set(size.w * ppm, size.h * ppm, 1);
-    v.body.rotation.z = -Math.atan(laneSlope(v.lane, v.x));
+    v.body.rotation.z = -Math.atan(laneSlope(v.lane, v.x)) + v.pitch * v.dir;
     v.body.renderOrder = order;
 
     const r = v.refl.material.uniforms;
-    v.refl.visible = wetK > 0.12;
-    if (v.refl.visible) {
+    const sunK = wetK > 0.12 ? 0 : sun.veh;
+    v.refl.visible = wetK > 0.12 || sunK > 0.03;
+    v.refl.rotation.z = v.body.rotation.z;
+    if (sunK > 0.03) {
+      r.uFlip.value = flip;
+      castShadow(v.refl, v.x, cy, size.w * ppm, size.h * ppm, size.bottom * ppm, sunK);
+    } else if (v.refl.visible) {
+      r.uShadow.value = 0;
+      r.uShear.value = 0;
       r.uFlip.value = flip;
       r.uLight.value.copy(b.uLight.value);
       r.uFogAmt.value = fogAmt;
       r.uOpacity.value = wetK;
-      v.refl.position.set(v.x, -(cy - size.bottom * ppm * 0.2), 0);
+      v.refl.position.set(v.x, -(cy - size.bottom * ppm), 0);
       v.refl.scale.set(size.w * ppm, size.h * ppm, 1);
       v.refl.renderOrder = 60;
     }
@@ -867,7 +918,8 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
       const d = spec.wheelR * 2 * ppm * 1.02;
       wm.scale.set(d, d, 1);
       wm.rotation.z = -v.wheelAng * v.dir;
-      wm.renderOrder = order + 0.1;
+      // Roda motor di belakang garpu, sepatbor, dan knalpot
+      wm.renderOrder = order + (spec.kind === "motor" ? -0.05 : 0.1);
     });
 
     const night = 1 - sm.day;
@@ -876,14 +928,16 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     const hy = cy - spec.head[1] * ppm;
     const tx = v.x + v.dir * (spec.tail[0] - spec.len / 2) * ppm;
     const ty = cy - spec.tail[1] * ppm;
-    const go = 3000 + cy;
+    // Di atas badan sendiri, tetapi tertutup kendaraan yang lebih dekat
+    const go = order + 0.5;
     const fogDim = 1 - fogAmt * 0.5;
     setGlow(v.head, hx, hy, 0.9 * ppm, 0.6 * ppm, headOn * 0.9 * fogDim, go);
-    setGlow(v.beam, hx + v.dir * 2.6 * ppm, cy - 0.04 * ppm, 5.6 * ppm, 0.7 * ppm, lampsDark * 0.28 * night, go - 0.5);
+    const beamX = hx + v.dir * 1.9 * ppm;
+    setGlow(v.beam, beamX, laneY(v.lane, beamX) - 0.04 * ppm, 5.2 * ppm, 0.6 * ppm, lampsDark * 0.2 * night, go - 0.2);
     const tailK = lampsDark * 0.55 + (v.brake ? 0.55 + lampsDark * 0.6 : 0);
     setGlow(v.tail, tx, ty, 0.6 * ppm, 0.45 * ppm, tailK * fogDim, go);
-    setGlow(v.headRefl, hx, cy + 0.85 * ppm, 0.35 * ppm, 1.9 * ppm, headOn * wetK * 0.45, go - 1);
-    setGlow(v.tailRefl, tx, cy + 0.85 * ppm, 0.3 * ppm, 1.6 * ppm, tailK * wetK * 0.4, go - 1);
+    setGlow(v.headRefl, hx, cy + 0.85 * ppm, 0.35 * ppm, 1.9 * ppm, headOn * wetK * 0.45, go - 0.3);
+    setGlow(v.tailRefl, tx, cy + 0.85 * ppm, 0.3 * ppm, 1.6 * ppm, tailK * wetK * 0.4, go - 0.3);
 
     if (v.beacons.length && spec.beacon) {
       const bt = simTime * 3.2;
@@ -894,8 +948,8 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
       const bx = v.x + v.dir * (spec.beacon[0] - spec.len / 2) * ppm;
       const by = cy - spec.beacon[1] * ppm;
       const k = 0.55 + night * 0.9;
-      setGlow(v.beacons[0], bx - v.dir * 0.2 * ppm, by, 1.2 * ppm, 0.7 * ppm, red * k, go + 1);
-      setGlow(v.beacons[1], bx + v.dir * 0.2 * ppm, by, 1.2 * ppm, 0.7 * ppm, blue * k, go + 1);
+      setGlow(v.beacons[0], bx - v.dir * 0.2 * ppm, by, 1.2 * ppm, 0.7 * ppm, red * k, go + 0.1);
+      setGlow(v.beacons[1], bx + v.dir * 0.2 * ppm, by, 1.2 * ppm, 0.7 * ppm, blue * k, go + 0.1);
       const amb = v.beacons[2];
       amb.mesh.material.uniforms.uColor.value.set(red ? 1 : 0.15, red ? 0.12 : 0.3, red ? 0.12 : 1);
       setGlow(amb, v.x, cy - 1.2 * ppm, 12 * ppm, 5 * ppm, (red || blue ? 1 : 0) * night * 0.22, 2900);
@@ -952,23 +1006,11 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     const maxDpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(budget / (w * h)));
     renderer.setPixelRatio(Math.max(0.5, maxDpr));
     renderer.setSize(w, h, false);
-    const aspect = w / h;
-    const imgAspect = IMG_W / IMG_H;
-    let vx = 0;
-    let vy = 0;
-    let vw = IMG_W;
-    let vh = IMG_H;
-    if (aspect > imgAspect) {
-      vh = IMG_W / aspect;
-      vy = (IMG_H - vh) * 0.62;
-    } else {
-      vw = IMG_H * aspect;
-      vx = clamp(828 - vw / 2, 0, IMG_W - vw);
-    }
-    camera.left = vx;
-    camera.right = vx + vw;
-    camera.top = -vy;
-    camera.bottom = -(vy + vh);
+    const view = photoView(w, h);
+    camera.left = view.x;
+    camera.right = view.x + view.w;
+    camera.top = -view.y;
+    camera.bottom = -(view.y + view.h);
     camera.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(resize);
@@ -1107,6 +1149,12 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     const pxPerPhoto = canvas.width / (camera.right - camera.left);
     fireworks.update(dt, fireworksLevel(date), pxPerPhoto);
 
+    // Pagi & sore burung sering melintas, siang jarang, malam & hujan tidak ada
+    const h = displayHour;
+    const calm = sm.rain < 0.15 && sm.fog < 0.5 && sm.day > 0.25;
+    const flocking = (h > 5 && h < 8.5) || (h > 15.5 && h < 18.3);
+    birds.update(dt, calm ? (flocking ? 24 : 150) : 0, sm.day);
+
     trafficT += dt;
     const tp = lightPhase();
 
@@ -1181,6 +1229,13 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
       vehs.forEach((v) => (v.dead = true));
     }
     peds.forEach((p) => updatePed(p, dt));
+    // Sensor pintu: terbuka saat ada orang di depannya, menutup pelan sesudahnya
+    if (peds.some((p) => !p.idle && !p.dead && Math.abs(p.x - DOOR_X) < 62 && p.y < 730)) doorHold = 1.1;
+    doorHold = Math.max(0, doorHold - dt);
+    doorLevel += clamp((doorHold > 0 ? 1 : 0) - doorLevel, -dt * 0.9, dt * 1.6);
+    baseUniforms.uDoor.value = doorLevel * doorLevel * (3 - 2 * doorLevel);
+    baseUniforms.uWind.value = 0.75 + sm.rain * 0.9 + (atm.lightning ? 0.7 : 0);
+    updateSun();
 
     // ---- render entitas
     const lampsDark = clamp((0.7 - sm.day) / 0.4, 0, 1) + (sm.rain > 0.4 ? 0.5 : 0) + sm.fog * 0.6;
@@ -1263,6 +1318,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
       Object.values(textures).forEach((t) => t.dispose());
       Object.values(variantPool).forEach((arr) => arr.forEach((e) => e.tex.dispose()));
       fireworks.dispose();
+      birds.dispose();
       baseMat.dispose();
       rainMat.dispose();
       gFull.dispose();

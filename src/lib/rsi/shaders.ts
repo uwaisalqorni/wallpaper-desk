@@ -88,8 +88,31 @@ uniform float uFog;
 uniform float uFlash;
 uniform float uBolt;
 uniform vec3 uTraffic;
+uniform float uWind;
+uniform float uDoor;
 varying vec2 vUv;
 ${common}
+
+// Daun: 1 di dalam tajuk, 0 di luar. x = pusat, z = jari-jari
+float crown(vec2 p, vec4 e) { return 1.0 - smoothstep(0.62, 1.12, length((p - e.xy) / e.zw)); }
+float leafy(vec3 c) { return step(c.b * 1.12, c.g) * step(c.r, c.g * 1.1); }
+
+// Geser titik sampel foto agar tajuk pohon bergoyang ditiup angin
+vec2 sway(vec2 p, vec2 uv) {
+  if (p.y < 340.0 || p.y > 668.0) return uv;
+  float big = max(crown(p, vec4(60.0, 500.0, 145.0, 165.0)), crown(p, vec4(1622.0, 508.0, 100.0, 158.0)));
+  float palm = max(crown(p, vec4(506.0, 607.0, 50.0, 36.0)), crown(p, vec4(1342.0, 605.0, 58.0, 38.0)));
+  float w = max(big, palm);
+  if (w <= 0.0) return uv;
+  float gust = 0.45 + 0.75 * vnoise(vec2(p.x * 0.0016 - uTime * 0.22, uTime * 0.13));
+  vec2 lean = vec2(sin(uTime * 0.9 + p.x * 0.008), 0.0) * smoothstep(680.0, 380.0, p.y) * 1.5;
+  vec2 flutter = vec2(vnoise(p * 0.055 + vec2(uTime * 0.9, 0.0)), vnoise(p * 0.055 + vec2(7.0, uTime * 0.8))) - 0.5;
+  vec2 off = (lean + flutter * vec2(5.0, 3.6)) * gust * uWind * mix(0.7, 1.0, step(palm, big));
+  vec2 uv2 = uv + off * smoothstep(0.0, 0.5, w) * vec2(1.0, -1.0) / uRes;
+  // Tepi tajuk: hanya daun yang bergerak, dinding di belakangnya tetap diam
+  float k = max(leafy(texture2D(tPhoto, uv).rgb), leafy(texture2D(tPhoto, uv2).rgb));
+  return w > 0.85 || k > 0.5 ? uv2 : uv;
+}
 
 float lampOn(float seed) {
   float d = fract(seed * 7.31) * 1.2;
@@ -198,13 +221,32 @@ float tlDot(vec2 p, vec2 c) {
 
 void main() {
   vec2 p = vec2(vUv.x * uRes.x, (1.0 - vUv.y) * uRes.y);
-  vec4 ma = texture2D(tMaskA, vUv);
+  vec2 suv = sway(p, vUv);
+  // Pintu geser otomatis: dua daun tengah bergeser ke samping
+  float gap = 0.0;
+  if (uDoor > 0.002 && p.y > 651.5 && p.y < 708.5 && abs(p.x - 828.0) < 48.0) {
+    float s = 23.0 * uDoor;
+    float d = abs(p.x - 828.0);
+    gap = 1.0 - smoothstep(s - 0.6, s + 0.6, d);
+    if (d < 24.0 + s && d >= s) suv.x -= sign(p.x - 828.0) * s / uRes.x;
+  }
+  vec4 ma = texture2D(tMaskA, suv);
   vec4 mb = texture2D(tMaskB, vUv);
   vec4 gw = texture2D(tGlow, vUv);
   gw *= gw;
   float night = 1.0 - uDay;
 
-  vec3 alb = toLin(texture2D(tPhoto, vUv).rgb);
+  vec3 alb = toLin(texture2D(tPhoto, suv).rgb);
+  vec2 iuv = suv;
+  if (gap > 0.0) {
+    // lobi di balik pintu yang terbuka: lebih terang ke arah lantai depan
+    float fy = smoothstep(690.0, 708.0, p.y);
+    vec3 lobby = mix(vec3(0.050, 0.052, 0.046), vec3(0.26, 0.24, 0.20), fy * fy);
+    lobby += vec3(0.16, 0.14, 0.10) * smoothstep(662.0, 652.0, p.y);
+    lobby = mix(lobby, vec3(0.10, 0.085, 0.07), smoothstep(16.0, 14.0, abs(p.x - 828.0)) * step(681.0, p.y) * step(p.y, 698.0));
+    alb = mix(alb, lobby, gap);
+    iuv.x = mix(iuv.x, (814.0 + (p.x - 828.0) * 0.12) / uRes.x, step(0.5, gap));
+  }
   vec3 L = texture2D(tLight, vUv).rgb * 2.0;
   float lampK = uLamp * (0.12 + 0.88 * night);
   // Cahaya matahari rendah: sisi yang menghadap matahari keemasan, sisi lain teduh
@@ -218,7 +260,7 @@ void main() {
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = max(mix(vec3(l), col, uSat), 0.0);
   col = max((col - 0.18) * uContrast + 0.18, 0.0);
-  col += emission(p, vUv, ma, mb, gw);
+  col += emission(p, iuv, ma, mb, gw);
 
   // Cahaya kembang api pada fasad, jalan, dan pantulan jalan basah
   if (uFwOn > 0.5) {
@@ -283,10 +325,11 @@ void main() {
 `;
 
 export const spriteVert = /* glsl */ `
+uniform float uShear;
 varying vec2 vUv;
 void main() {
   vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x + uShear * position.y, position.yz, 1.0);
 }
 `;
 
@@ -300,12 +343,19 @@ uniform vec3 uFogColor;
 uniform float uFogAmt;
 uniform float uOpacity;
 uniform float uReflect;
+uniform float uShadow;
 varying vec2 vUv;
 ${common}
 void main() {
   vec2 uv = vUv;
   if (uFlip > 0.5) uv.x = 1.0 - uv.x;
   if (uReflect > 0.5) uv.y = 1.0 - uv.y;
+  if (uShadow > 0.5) {
+    // Bayangan matahari: siluet sprite direbahkan ke aspal, makin jauh makin pudar
+    float s = texture2D(map, uFrame.xy + uv * uFrame.zw, 1.6).a * uOpacity * mix(0.45, 1.0, vUv.y);
+    gl_FragColor = vec4(0.015, 0.02, 0.035, s);
+    return;
+  }
   vec4 c = texture2D(map, uFrame.xy + uv * uFrame.zw);
   float a = c.a * uOpacity;
   if (uReflect > 0.5) {

@@ -47,9 +47,9 @@ Dinilai dari tangkapan layar 1920×1080 (siang, senja, malam hujan) dan pembacaa
 
 **Selesai jika:** enam kondisi (pagi, siang, senja, malam cerah, malam hujan, kabut) dibandingkan sebelum dan sesudah, dan masalah 1, 3, 4 hilang.
 
-### Tahap 3: Kendaraan, orang, dan kehidupan
+### Tahap 3: Kendaraan, orang, dan kehidupan (SELESAI, 24 Desember 2026)
 - Gambar ulang kendaraan: gradasi bodi, pantulan langit di kaca, bayangan kontak, proporsi motor yang benar.
-- Ambulans berlogo RSI Gondanglegi.
+- Ambulans RSI Gondanglegi, digambar mengikuti foto unit aslinya.
 - Orang dengan proporsi dan bayangan lebih alami, termasuk perawat dan dokter.
 - Daun pohon bergoyang, burung melintas pagi dan sore, pintu kaca otomatis terbuka.
 - Kucing pindah ke trotoar atau tembok taman.
@@ -95,6 +95,6 @@ Dinilai dari tangkapan layar 1920×1080 (siang, senja, malam hujan) dan pembacaa
 
 - Foto gedung asli minimal 3840 px, bila ada, dengan sudut yang sama.
 - Logo versi vektor (SVG, AI, atau PDF), bila ada.
-- Foto ambulans RSI sebagai acuan gambar.
+- Foto ambulans RSI sebagai acuan gambar (sudah diterima).
 
 Semua tahap bisa dimulai tanpa bahan ini.
