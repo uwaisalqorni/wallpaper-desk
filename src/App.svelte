@@ -8,12 +8,11 @@
   import ClockWidget from "./components/ClockWidget.svelte";
   import DockPanel from "./components/DockPanel.svelte";
   import HospitalControls from "./components/HospitalControls.svelte";
+  import HospitalScene from "./components/HospitalScene.svelte";
   import JournalWidget from "./components/JournalWidget.svelte";
-  import ParticleCanvas from "./components/ParticleCanvas.svelte";
   import PetCat from "./components/PetCat.svelte";
   import PomodoroWidget from "./components/PomodoroWidget.svelte";
   import StickyNoteItem from "./components/StickyNoteItem.svelte";
-  import ThemeScene from "./components/ThemeScene.svelte";
   import TodoWidget from "./components/TodoWidget.svelte";
   import WidgetFrame from "./components/WidgetFrame.svelte";
 
@@ -37,7 +36,7 @@
     type TimeMode,
     type WeatherMode,
   } from "./lib/rsi/state.svelte";
-  import { getThemeById, THEMES } from "./lib/themes";
+  import { RSI_THEME } from "./lib/themes";
   import type {
     AppSettings,
     CalendarEvent,
@@ -52,7 +51,6 @@
 
   let snapshot = $state<RetroDeskSnapshot | null>(null);
   let seasonInfo = $state<SeasonalResolution | null>(null);
-  let previewSeason = $state<string | null>(null);
   let systemPaused = $state(false);
   let statusToast = $state<string | null>(null);
   let celebrateSignal = $state(0);
@@ -157,15 +155,7 @@
       }
       if (!snapshot) return;
       const cur = snapshot.settings;
-      if (name === "themeId" && typeof val === "number") {
-        const picked = THEMES[val];
-        if (picked) {
-          previewSeason = null;
-          void updateSettings({ ...cur, theme_id: picked.id });
-        }
-      } else if (name === "followSeason" && typeof val === "boolean") {
-        void updateSettings({ ...cur, follow_season: val });
-      } else if (name === "catEnabled" && typeof val === "boolean") {
+      if (name === "catEnabled" && typeof val === "boolean") {
         void updateSettings({ ...cur, cat: { ...cur.cat, enabled: val } });
       } else if (name === "catName" && typeof val === "string" && val.trim()) {
         void updateSettings({ ...cur, cat: { ...cur.cat, name: val.trim() } });
@@ -174,8 +164,6 @@
         if (fur) {
           void updateSettings({ ...cur, cat: { ...cur.cat, fur_preset: fur } });
         }
-      } else if (name === "showParticles" && typeof val === "boolean") {
-        void updateSettings({ ...cur, show_particles: val });
       } else if (name === "clock24h" && typeof val === "boolean") {
         void updateSettings({ ...cur, clock_24h: val });
       }
@@ -233,7 +221,7 @@
   $effect(() => {
     const t = todayKey;
     if (lastDay && t !== lastDay && snapshot) {
-      void ipc.getSeasonalResolution(previewSeason).then((r) => (seasonInfo = r));
+      void ipc.getSeasonalResolution(null).then((r) => (seasonInfo = r));
     }
     lastDay = t;
   });
@@ -343,19 +331,9 @@
     zOrder = { ...zOrder, [key]: topZ };
   }
 
-  const baseTheme = $derived.by(() => {
-    const id =
-      seasonInfo?.active_theme_id ??
-      snapshot?.settings.theme_id ??
-      "pegboard_kuning";
-    return getThemeById(id);
-  });
-
   // Tema dinamis: palet widget ikut gelap saat adegan RS sedang malam
   const activeTheme = $derived(
-    baseTheme.nightVariant && rsi.status.isNight
-      ? { ...baseTheme, ...baseTheme.nightVariant }
-      : baseTheme,
+    rsi.status.isNight ? { ...RSI_THEME, ...RSI_THEME.nightVariant } : RSI_THEME,
   );
 
   const effectivePaused = $derived(
@@ -370,17 +348,6 @@
     }
     snapshot.settings = next;
     seasonInfo = await ipc.saveSettings($state.snapshot(next));
-  }
-
-  async function selectTheme(themeId: string) {
-    if (!snapshot) return;
-    previewSeason = null;
-    await updateSettings({ ...snapshot.settings, theme_id: themeId });
-  }
-
-  async function handlePreviewSeason(season: string | null) {
-    previewSeason = season;
-    seasonInfo = await ipc.getSeasonalResolution(season);
   }
 
   function updateWidgetPos(
@@ -540,22 +507,10 @@
 </script>
 
 {#if snapshot}
-  <main class="relative h-screen w-screen overflow-hidden" class:lite-fx={activeTheme.motif === "hospital"}>
-    <!-- Background 25-Theme SVG Desk Scene -->
-    <ThemeScene theme={activeTheme} paused={effectivePaused} />
-
-    {#if activeTheme.motif === "hospital"}
-      <HospitalControls theme={activeTheme} />
-    {/if}
-
-    <!-- Ambient Canvas Particle Layer -->
-    {#if snapshot.settings.show_particles}
-      <ParticleCanvas
-        kind={activeTheme.particle}
-        color={activeTheme.particleColor}
-        paused={effectivePaused}
-      />
-    {/if}
+  <main class="lite-fx relative h-screen w-screen overflow-hidden">
+    <!-- Adegan RSI Gondanglegi (three.js) -->
+    <HospitalScene paused={effectivePaused} />
+    <HospitalControls theme={activeTheme} />
 
     <!-- Windowed Preview Top Bar (only in Tauri Windowed mode; hidden in Desktop/Lively mode) -->
     {#if isTauri && snapshot.settings.desktop_mode === "windowed"}
@@ -802,11 +757,8 @@
     <DockPanel
       theme={activeTheme}
       settings={snapshot.settings}
-      {seasonInfo}
-      {previewSeason}
       paused={effectivePaused}
       {isTauri}
-      onSelectTheme={selectTheme}
       onUpdateSettings={updateSettings}
       onToggleWidget={(wid) => {
         const cur = snapshot?.settings.widget_positions[wid];
@@ -814,7 +766,6 @@
       }}
       onAddStickyNote={handleAddStickyNote}
       onChangeDesktopMode={handleChangeDesktopMode}
-      onPreviewSeason={handlePreviewSeason}
     />
 
     <!-- Status Toast -->

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 
 import glowUrl from "../../assets/rsi/glow.png?inline";
+import interiorUrl from "../../assets/rsi/interior.webp?inline";
 import lightUrl from "../../assets/rsi/lightmap.png?inline";
 import maskAUrl from "../../assets/rsi/masks_a.png?inline";
 import maskBUrl from "../../assets/rsi/masks_b.png?inline";
@@ -158,8 +159,8 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.setClearColor(0x0b1020, 1);
 
-  const [photo, maskA, maskB, glowImg, lightImg] = await Promise.all(
-    [photoUrl, maskAUrl, maskBUrl, glowUrl, lightUrl].map(loadImage),
+  const [photo, maskA, maskB, glowImg, lightImg, interiorImg] = await Promise.all(
+    [photoUrl, maskAUrl, maskBUrl, glowUrl, lightUrl, interiorUrl].map(loadImage),
   );
 
   // Lightmap di CPU untuk mencahayai sprite sesuai posisi kakinya
@@ -188,6 +189,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     glow: rawTexture(glowImg),
     light: rawTexture(lightImg),
     bolt: rawTexture(boltCanvas),
+    interior: rawTexture(interiorImg),
     people: rawTexture(buildPersonAtlas(), { mip: true }),
     wheelchair: rawTexture(buildWheelchairAtlas(), { mip: true }),
     umbrella: rawTexture(buildUmbrellaAtlas(), { mip: true }),
@@ -202,7 +204,17 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
   const gTop = new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0);
   const gCenter = new THREE.PlaneGeometry(1, 1);
 
+  const gradeUniforms = {
+    uGradeLo: { value: new THREE.Vector3(1, 1, 1) },
+    uGradeHi: { value: new THREE.Vector3(1, 1, 1) },
+  };
   const baseUniforms = {
+    ...gradeUniforms,
+    tInterior: { value: textures.interior },
+    uKey: { value: new THREE.Vector3() },
+    uKeySide: { value: 1 },
+    uGlowLow: { value: 0 },
+    uCloudSh: { value: 0 },
     tPhoto: { value: textures.photo },
     tMaskA: { value: textures.maskA },
     tMaskB: { value: textures.maskB },
@@ -287,6 +299,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
         uLight: { value: new THREE.Vector3(1, 1, 1) },
         uSat: shared.uSat,
         uFogColor: shared.uFogColor,
+        ...gradeUniforms,
         uFogAmt: { value: 0 },
         uOpacity: { value: 1 },
         uReflect: { value: reflect ? 1 : 0 },
@@ -388,6 +401,12 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     rain: 0,
     fog: 0,
     day: 1,
+    key: [0, 0, 0] as RGB,
+    gradeLo: [1, 1, 1] as RGB,
+    gradeHi: [1, 1, 1] as RGB,
+    keySide: 1,
+    glowLow: 0,
+    cloudSh: 0,
   };
   let wet = 0;
   let displayHour = -1;
@@ -999,6 +1018,13 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     const weather = currentWeather();
     atm = computeAtmosphere(date, displayHour, s.lat, s.lon, weather);
     const k = sm.ready ? 1 - Math.exp(-dt * 1.4) : 1;
+    if (!sm.ready) {
+      // Dibuka saat hujan: jalan langsung basah, tidak menunggu 20 detik
+      sm.rain = atm.rain;
+      sm.fog = atm.fog;
+      sm.cover = atm.cloudCover;
+      if (atm.rain > 0.2) wet = 1;
+    }
     sm.ready = true;
     smoothRGB(sm.zenith, atm.zenith, k);
     smoothRGB(sm.horizon, atm.horizon, k);
@@ -1017,6 +1043,12 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     sm.rain += (atm.rain - sm.rain) * k * 0.7;
     sm.fog += (atm.fog - sm.fog) * k * 0.6;
     sm.day += (atm.day - sm.day) * k;
+    smoothRGB(sm.key, atm.key, k);
+    smoothRGB(sm.gradeLo, atm.gradeLo, k);
+    smoothRGB(sm.gradeHi, atm.gradeHi, k);
+    sm.keySide += (atm.keySide - sm.keySide) * k;
+    sm.glowLow += (atm.glowLow - sm.glowLow) * k;
+    sm.cloudSh += (atm.cloudShadowAmt - sm.cloudSh) * k;
 
     if (sm.rain > 0.2) wet = Math.min(1, wet + dt / 20);
     else wet = Math.max(0, wet - dt / 90);
@@ -1068,6 +1100,12 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     u.uCloudShadow.value.copy(v3(sm.shadow));
     u.uFogColor.value.copy(v3(sm.fogColor));
     u.uSat.value = sm.sat;
+    u.uKey.value.copy(v3(sm.key));
+    u.uKeySide.value = sm.keySide;
+    u.uGlowLow.value = sm.glowLow;
+    u.uCloudSh.value = sm.cloudSh;
+    u.uGradeLo.value.copy(v3(sm.gradeLo));
+    u.uGradeHi.value.copy(v3(sm.gradeHi));
     u.uContrast.value = sm.contrast;
     u.uStars.value = sm.stars;
     u.uCloudCover.value = sm.cover;

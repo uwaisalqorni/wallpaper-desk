@@ -64,8 +64,8 @@ export function toHijriJS(date: Date, offsetDays = 0): HijriDate {
   };
 }
 
-export function resolveSeasonalThemeJS(
-  selectedThemeId: string,
+/** Status musim untuk suasana gedung RSI (tidak mengganti tema). */
+export function resolveSeasonJS(
   followSeason: boolean,
   hijriOffsetDays: number,
   previewSeason: string | null,
@@ -84,7 +84,7 @@ export function resolveSeasonalThemeJS(
   if (followSeason) {
     if (is_ramadhan) {
       return {
-        active_theme_id: "ramadhan",
+        season: "ramadhan",
         season_reason: `Mode Ikut Musim: Bulan Suci Ramadhan (${hijri.formatted})`,
         hijri,
         is_ramadhan: true,
@@ -93,7 +93,7 @@ export function resolveSeasonalThemeJS(
     }
     if (is_new_year) {
       return {
-        active_theme_id: "tahun_baru",
+        season: "tahun_baru",
         season_reason: "Mode Ikut Musim: Perayaan Tahun Baru",
         hijri,
         is_ramadhan: false,
@@ -103,7 +103,7 @@ export function resolveSeasonalThemeJS(
   }
 
   return {
-    active_theme_id: selectedThemeId,
+    season: null,
     season_reason: null,
     hijri,
     is_ramadhan,

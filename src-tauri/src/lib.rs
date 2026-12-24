@@ -48,8 +48,7 @@ fn save_settings(
         .lock()
         .map_err(|_| "Lock error".to_string())?
         .clone();
-    let resolution = seasonal::resolve_seasonal_theme(
-        &settings.theme_id,
+    let resolution = seasonal::resolve_season(
         settings.follow_season,
         settings.hijri_offset_days,
         preview.as_deref(),
@@ -68,8 +67,7 @@ fn get_seasonal_resolution(
         *p = preview_season.clone();
     }
     let settings = state.store.load_settings();
-    Ok(seasonal::resolve_seasonal_theme(
-        &settings.theme_id,
+    Ok(seasonal::resolve_season(
         settings.follow_season,
         settings.hijri_offset_days,
         preview_season.as_deref(),

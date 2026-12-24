@@ -139,7 +139,7 @@ impl Default for AppSettings {
         );
 
         Self {
-            theme_id: "pegboard_kuning".to_string(),
+            theme_id: "rsi_gondanglegi".to_string(),
             follow_season: true,
             hijri_offset_days: 0,
             desktop_mode: DesktopMode::Windowed,
@@ -263,7 +263,7 @@ impl DataStore {
                 },
                 TodoItem {
                     id: "todo-3".to_string(),
-                    text: "Coba ganti 25 tema & elus kucing di meja".to_string(),
+                    text: "Coba ganti suasana RS & elus kucing".to_string(),
                     completed: true,
                     priority: "low".to_string(),
                     created_at: today.clone(),

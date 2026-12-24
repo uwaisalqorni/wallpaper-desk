@@ -86,12 +86,14 @@ export interface DailyStats {
 }
 
 export interface AppSettings {
+  /** Peninggalan versi multi-tema; dipertahankan agar data lama tetap terbaca. */
   theme_id: string;
   follow_season: boolean;
   hijri_offset_days: number;
   desktop_mode: DesktopMode;
   clock_24h: boolean;
   clock_style: "auto" | "flip" | "digital" | "analog";
+  /** Peninggalan versi multi-tema (tidak dipakai lagi). */
   show_particles: boolean;
   auto_pause_fullscreen: boolean;
   cat: CatConfig;
@@ -109,7 +111,7 @@ export interface HijriDate {
 }
 
 export interface SeasonalResolution {
-  active_theme_id: string;
+  season: "ramadhan" | "tahun_baru" | null;
   season_reason: string | null;
   hijri: HijriDate;
   is_ramadhan: boolean;
@@ -127,58 +129,10 @@ export interface RetroDeskSnapshot {
   gcal_email: string | null;
 }
 
-export type ParticleKind =
-  | "none"
-  | "dust"
-  | "rain"
-  | "sakura"
-  | "lanterns"
-  | "fireworks"
-  | "snow"
-  | "fireflies"
-  | "bubbles"
-  | "notes"
-  | "sparkles";
-
 export type ClockVariant = "flip" | "digital" | "analog";
 
-export type SceneMotif =
-  | "pegboard"
-  | "ramadhan"
-  | "newyear"
-  | "rainy_window"
-  | "sakura"
-  | "beach"
-  | "night_lamp"
-  | "gallery"
-  | "plants"
-  | "pink_room"
-  | "lotus"
-  | "essentials"
-  | "wood_desk"
-  | "gamer"
-  | "kos"
-  | "cabin"
-  | "cafe"
-  | "vintage"
-  | "music"
-  | "vanity"
-  | "greenhouse"
-  | "minimal_black"
-  | "boho"
-  | "retro70"
-  | "study"
-  | "hospital";
-
 export interface ThemeDefinition {
-  id: string;
-  name: string;
-  category: "Musiman" | "Alam" | "Meja Kerja" | "Kamar & Gaya" | "Spesial";
-  tagline: string;
   isDark: boolean;
-  bgGradient: [string, string, string];
-  deskColor: string;
-  deskEdge: string;
   accent: string;
   accentSoft: string;
   widgetBg: string;
@@ -186,13 +140,8 @@ export interface ThemeDefinition {
   textPrimary: string;
   textMuted: string;
   clockVariant: ClockVariant;
-  particle: ParticleKind;
-  particleColor: string;
-  motif: SceneMotif;
   catZoneYPercent: number;
   stickyPalette: string[];
-  /** Gambar kecil untuk kartu tema (opsional). */
-  previewImage?: string;
   /** Palet widget pengganti saat adegan sedang malam (tema dinamis). */
   nightVariant?: Partial<
     Pick<

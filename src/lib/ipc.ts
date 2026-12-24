@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { resolveSeasonalThemeJS } from "./hijri";
+import { resolveSeasonJS } from "./hijri";
 import type {
   AppSettings,
   CalendarEvent,
@@ -29,7 +29,7 @@ function defaultFallbackSnapshot(): RetroDeskSnapshot {
   const today = todayStr();
   return {
     settings: {
-      theme_id: "pegboard_kuning",
+      theme_id: "rsi_gondanglegi",
       follow_season: true,
       hijri_offset_days: 0,
       desktop_mode: "windowed",
@@ -82,7 +82,7 @@ function defaultFallbackSnapshot(): RetroDeskSnapshot {
       },
       {
         id: "todo-3",
-        text: "Coba ganti 25 tema & elus kucing di meja",
+        text: "Coba ganti suasana RS & elus kucing",
         completed: true,
         priority: "low",
         created_at: today,
@@ -180,8 +180,7 @@ export async function getSeasonalResolution(
     });
   }
   const snap = readLocalFallback();
-  return resolveSeasonalThemeJS(
-    snap.settings.theme_id,
+  return resolveSeasonJS(
     snap.settings.follow_season,
     snap.settings.hijri_offset_days,
     previewSeason,

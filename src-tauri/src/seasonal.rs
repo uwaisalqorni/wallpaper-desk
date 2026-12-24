@@ -12,7 +12,8 @@ pub struct HijriDate {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SeasonalResolution {
-    pub active_theme_id: String,
+    /// "ramadhan", "tahun_baru", atau None.
+    pub season: Option<String>,
     pub season_reason: Option<String>,
     pub hijri: HijriDate,
     pub is_ramadhan: bool,
@@ -74,8 +75,8 @@ pub fn to_hijri(date: NaiveDate, offset_days: i32) -> HijriDate {
     }
 }
 
-pub fn resolve_seasonal_theme(
-    selected_theme_id: &str,
+/// Status musim untuk suasana gedung RSI (tidak mengganti tema).
+pub fn resolve_season(
     follow_season: bool,
     hijri_offset_days: i32,
     preview_season: Option<&str>,
@@ -91,7 +92,7 @@ pub fn resolve_seasonal_theme(
     if follow_season {
         if is_ramadhan {
             return SeasonalResolution {
-                active_theme_id: "ramadhan".to_string(),
+                season: Some("ramadhan".to_string()),
                 season_reason: Some(format!("Mode Ikut Musim: Bulan Suci Ramadhan ({})", hijri.formatted)),
                 hijri,
                 is_ramadhan: true,
@@ -100,7 +101,7 @@ pub fn resolve_seasonal_theme(
         }
         if is_new_year {
             return SeasonalResolution {
-                active_theme_id: "tahun_baru".to_string(),
+                season: Some("tahun_baru".to_string()),
                 season_reason: Some("Mode Ikut Musim: Perayaan Tahun Baru".to_string()),
                 hijri,
                 is_ramadhan: false,
@@ -110,7 +111,7 @@ pub fn resolve_seasonal_theme(
     }
 
     SeasonalResolution {
-        active_theme_id: selected_theme_id.to_string(),
+        season: None,
         season_reason: None,
         hijri,
         is_ramadhan,
@@ -132,16 +133,22 @@ mod tests {
     }
 
     #[test]
-    fn test_seasonal_preview_ramadhan_and_new_year() {
-        let r1 = resolve_seasonal_theme("pegboard_kuning", true, 0, Some("ramadhan"));
-        assert_eq!(r1.active_theme_id, "ramadhan");
+    fn test_seasonal_preview_ramadhan() {
+        let r1 = resolve_season(true, 0, Some("ramadhan"));
+        assert_eq!(r1.season.as_deref(), Some("ramadhan"));
         assert!(r1.is_ramadhan);
 
-        let r2 = resolve_seasonal_theme("pegboard_kuning", true, 0, Some("tahun_baru"));
-        assert_eq!(r2.active_theme_id, "tahun_baru");
-        assert!(r2.is_new_year);
+        let r2 = resolve_season(false, 0, Some("ramadhan"));
+        assert_eq!(r2.season, None);
+        assert!(r2.is_ramadhan);
+    }
 
-        let r3 = resolve_seasonal_theme("pegboard_kuning", false, 0, Some("ramadhan"));
-        assert_eq!(r3.active_theme_id, "pegboard_kuning");
+    #[test]
+    fn test_seasonal_preview_new_year() {
+        // Di luar Ramadhan; saat Ramadhan, Ramadhan yang diutamakan
+        let r = resolve_season(true, 0, Some("tahun_baru"));
+        assert!(r.is_new_year);
+        let expected = if r.is_ramadhan { "ramadhan" } else { "tahun_baru" };
+        assert_eq!(r.season.as_deref(), Some(expected));
     }
 }

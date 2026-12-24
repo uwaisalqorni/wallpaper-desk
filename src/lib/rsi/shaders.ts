@@ -26,6 +26,13 @@ float fbm(vec2 p) {
   for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = m * p; a *= 0.5; }
   return v;
 }
+// Color grading: warna bayangan & sorotan terpisah per suasana
+uniform vec3 uGradeLo;
+uniform vec3 uGradeHi;
+vec3 grade(vec3 c) {
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return c * mix(uGradeLo, uGradeHi, smoothstep(0.0, 0.42, l));
+}
 `;
 
 export const fullscreenVert = /* glsl */ `
@@ -43,6 +50,7 @@ uniform sampler2D tMaskB;
 uniform sampler2D tGlow;
 uniform sampler2D tLight;
 uniform sampler2D tBolt;
+uniform sampler2D tInterior;
 uniform vec2 uRes;
 uniform float uTime;
 uniform float uHorizonY;
@@ -60,6 +68,10 @@ uniform float uCloudCover;
 uniform float uCloudSpeed;
 uniform vec2 uSunPos;
 uniform float uSunVis;
+uniform vec3 uKey;
+uniform float uKeySide;
+uniform float uGlowLow;
+uniform float uCloudSh;
 uniform vec2 uMoonPos;
 uniform float uMoonPhase;
 uniform float uMoonVis;
@@ -92,9 +104,17 @@ vec3 skyColor(vec2 p) {
   float h = clamp(dy / uHorizonY, 0.0, 1.0);
   vec3 col = mix(uHorizon, uZenith, pow(h, 0.6));
 
-  float sd = length((p - uSunPos) / uRes.y);
+  vec2 sv = (p - uSunPos) / uRes.y;
+  float sd = length(sv);
+  // Fajar/senja: cahaya keemasan melebar di kaki langit dekat matahari
+  float low = exp(-abs(sv.x) * 1.15) * exp(-max(-sv.y, 0.0) * 3.4);
+  col += uSunColor * uGlowLow * low * 0.95;
+  // Berkas cahaya lembut
+  float ang = atan(sv.x, -sv.y + 0.02);
+  float rays = smoothstep(0.35, 0.85, vnoise(vec2(ang * 7.0, uTime * 0.03)) * 0.65 + vnoise(vec2(ang * 17.0, 9.0 - uTime * 0.05)) * 0.35);
+  col += uSunColor * uGlowLow * rays * exp(-sd * 1.9) * 0.28;
   col += uSunColor * uSunVis * (0.45 * exp(-sd * 4.0) + 0.8 * exp(-sd * 16.0));
-  col += uSunColor * uSunVis * smoothstep(0.032, 0.027, sd) * 5.0;
+  col += uSunColor * uSunVis * uSunVis * smoothstep(0.032, 0.027, sd) * 5.0;
 
   if (uStars > 0.01) {
     vec2 g = p / 3.0;
@@ -121,56 +141,51 @@ vec3 skyColor(vec2 p) {
     col += vec3(0.55, 0.62, 0.8) * exp(-md * 0.45) * 0.09 * uMoonVis * illum;
   }
 
-  // Awan prosedural pada bidang perspektif
-  float pd = dy + 320.0;
-  vec2 cuv = vec2((p.x - uRes.x * 0.5) / pd, 1250.0 / pd) * 1.9;
+  // Awan kumulus pada bidang perspektif
+  float pd = dy + 330.0;
+  vec2 cuv = vec2((p.x - uRes.x * 0.5) / pd, 1050.0 / pd) * 2.3;
   cuv.x += uTime * 0.010 * uCloudSpeed;
   cuv.y -= uTime * 0.0016 * uCloudSpeed;
-  vec2 q = vec2(fbm(cuv * 1.1 + vec2(0.0, uTime * 0.003)), fbm(cuv * 1.1 + vec2(5.2, 1.3)));
-  float n = fbm(cuv * 1.7 + q * 0.85);
-  float n2 = fbm(cuv * 1.7 + q * 0.85 + vec2(0.0, 0.16));
-  float cov = uCloudCover;
-  float dens = smoothstep(1.0 - cov - 0.06, 1.0 - cov + 0.3, n);
-  float lit = clamp(0.58 + (n2 - n) * 4.5, 0.0, 1.0);
+  vec2 cp = cuv + (vec2(vnoise(cuv * 2.1 + vec2(0.0, uTime * 0.004)), vnoise(cuv * 2.1 + 7.3)) - 0.5) * 0.30;
+  float shape = fbm(cp * 1.25);
+  float puff = abs(2.0 * vnoise(cp * 5.2) - 1.0) * 0.6 + abs(2.0 * vnoise(cp * 11.0 + 4.0) - 1.0) * 0.4;
+  float n = shape + (puff - 0.38) * 0.16;
+  // contoh kedua digeser ke arah matahari: sisi terang vs sisi teduh
+  vec2 sdir = normalize(vec2(sv.x * -0.7, 0.9));
+  float n2 = fbm(cp * 1.25 + sdir * vec2(1.0, 1.0) * 0.2);
+  float edge = 1.0 - uCloudCover;
+  float dens = smoothstep(edge - 0.05, edge + 0.20, n);
+  float lit = clamp(0.66 + (n2 - shape) * -3.2 + (puff - 0.38) * 0.4 - smoothstep(edge + 0.1, edge + 0.42, n) * 0.35, 0.0, 1.0);
   vec3 cloud = mix(uCloudShadow, uCloudLit, lit);
-  cloud += uSunColor * uSunVis * exp(-sd * 4.5) * (1.0 - dens) * 1.4;
+  cloud += uSunColor * uSunVis * exp(-sd * 3.2) * (1.0 - dens) * 2.0;
+  cloud += uSunColor * uGlowLow * low * (0.35 + 0.65 * lit) * 0.7;
   cloud = mix(cloud, uHorizon, pow(1.0 - h, 3.0) * 0.55);
-  col = mix(col, cloud, dens * 0.96);
+  col = mix(col, cloud, dens * 0.97);
 
   col += vec3(0.72, 0.78, 1.0) * uFlash * (0.35 + 0.65 * dens);
   col += texture2D(tBolt, vUv).rgb * uBolt * 2.2;
   return col;
 }
 
-vec3 emission(vec2 p, vec4 ma, vec4 mb, vec4 gw) {
+vec3 emission(vec2 p, vec2 uv, vec4 ma, vec4 mb, vec4 gw) {
   float night = 1.0 - uDay;
   float wid = ma.b;
-  float occ = step(0.14, fract(wid * 17.31 + floor(uTime / 300.0 + wid * 7.0) * 0.618));
+  // Sesekali ada ruangan atas yang lampunya dimatikan
+  float occ = mix(1.0, step(0.12, fract(wid * 17.31 + floor(uTime / 300.0 + wid * 7.0) * 0.618)), step(0.5, ma.g));
   float onW = lampOn(wid);
-  vec3 warm = vec3(1.0, 0.66, 0.36);
-  vec3 cool = vec3(0.8, 0.9, 1.0);
-  vec3 wcol = mix(warm, cool, step(0.62, fract(wid * 9.7)));
-  float room = fract((p.y + wid * 23.0) / 52.0);
-  float ceilLight = 0.5 + 0.75 * exp(-room * 3.2);
-  float curtain = 0.62 + 0.5 * vnoise(vec2(p.x * 0.32, wid * 31.0 + floor((p.y + wid * 23.0) / 52.0)));
-  vec3 em = ma.g * wcol * onW * occ * (0.4 + 0.45 * wid) * ceilLight * curtain * 0.5;
+  vec3 room = pow(texture2D(tInterior, uv).rgb, vec3(2.2)) * 1.6;
+  vec3 em = room * vec3(1.3, 1.0, 0.68) * onW * mix(0.07, 1.0, occ);
 
-  float bay = hash12(vec2(floor(p.x / 64.0), 3.0));
-  float onG = lampOn(0.2 + bay * 0.5);
-  float ent = step(750.0, p.x) * step(p.x, 906.0) * step(627.0, p.y) * step(p.y, 707.0);
-  vec3 gcol = mix(vec3(1.0, 0.82, 0.56), vec3(0.88, 0.95, 1.0), ent);
-  em += mb.g * gcol * onG * (0.6 + 0.5 * vnoise(p * vec2(0.05, 0.12))) * (0.3 + ent * 0.7);
-
-  float onS = lampOn(0.47);
-  em += mb.b * vec3(1.0, 0.68, 0.38) * onS * 0.18;
+  em += mb.b * vec3(1.0, 0.56, 0.24) * lampOn(0.47) * 0.30;
 
   float onSign = lampOn(0.93);
-  vec3 mint = vec3(0.22, 1.0, 0.62);
-  em += mb.r * mint * onSign * 2.6;
-  em += gw.r * mint * onSign * 0.55;
-  em += gw.g * vec3(1.0, 0.74, 0.48) * onW * 0.2;
-  em += gw.b * vec3(1.0, 0.8, 0.58) * onG * 0.16;
-  return em * (0.18 + 0.82 * night);
+  vec3 mint = vec3(0.10, 1.0, 0.50);
+  em += mb.r * vec3(0.30, 1.0, 0.62) * onSign * 2.4;
+  em += gw.r * mint * onSign * 0.42;
+  float on = lampOn(0.35);
+  em += gw.g * vec3(1.0, 0.55, 0.22) * on * 0.24;
+  em += gw.b * vec3(1.0, 0.66, 0.36) * on * 0.16;
+  return em * (0.12 + 0.88 * night);
 }
 
 float tlDot(vec2 p, vec2 c) {
@@ -183,16 +198,24 @@ void main() {
   vec4 ma = texture2D(tMaskA, vUv);
   vec4 mb = texture2D(tMaskB, vUv);
   vec4 gw = texture2D(tGlow, vUv);
+  gw *= gw;
   float night = 1.0 - uDay;
 
   vec3 alb = toLin(texture2D(tPhoto, vUv).rgb);
   vec3 L = texture2D(tLight, vUv).rgb * 2.0;
   float lampK = uLamp * (0.12 + 0.88 * night);
-  vec3 col = alb * (uAmbient + vec3(0.55, 0.6, 0.8) * uFlash + L * lampK * 1.15);
+  // Cahaya matahari rendah: sisi yang menghadap matahari keemasan, sisi lain teduh
+  float facing = (mb.g - 0.5) * 2.0 * uKeySide;
+  float keyK = smoothstep(-0.55, 0.95, facing) * mix(0.55, 1.0, smoothstep(720.0, 400.0, p.y));
+  vec3 amb = uAmbient * (1.0 - 0.22 * uGlowLow * smoothstep(0.2, -0.9, facing)) + uKey * keyK;
+  // Bayangan awan melintas pelan
+  float csh = vnoise(p * vec2(0.0032, 0.0055) + vec2(uTime * 0.035 * uCloudSpeed, 0.0));
+  amb *= 1.0 - uCloudSh * smoothstep(0.48, 0.8, csh);
+  vec3 col = alb * (amb + vec3(0.55, 0.6, 0.8) * uFlash + L * lampK * 1.35);
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = max(mix(vec3(l), col, uSat), 0.0);
   col = max((col - 0.18) * uContrast + 0.18, 0.0);
-  col += emission(p, ma, mb, gw);
+  col += emission(p, vUv, ma, mb, gw);
 
   // Lampu lalu lintas
   col += vec3(1.0, 0.06, 0.04) * uTraffic.r * tlDot(p, vec2(1494.5, 466.5));
@@ -212,10 +235,11 @@ void main() {
       vec4 rma = texture2D(tMaskA, ruv);
       vec4 rmb = texture2D(tMaskB, ruv);
       vec4 rgl = texture2D(tGlow, ruv);
+      rgl *= rgl;
       vec3 rLit = toLin(texture2D(tPhoto, ruv).rgb) * (uAmbient + texture2D(tLight, ruv).rgb * 2.0 * lampK);
       float rh = clamp((uHorizonY - ry) / uHorizonY, 0.0, 1.0);
       vec3 rSky = mix(uHorizon, uZenith, pow(rh, 0.6));
-      vec3 refl = mix(rLit * 0.18, rSky * 0.45, rma.r) + emission(vec2(p.x + rip, ry), rma, rmb, rgl) * 1.15;
+      vec3 refl = mix(rLit * 0.18, rSky * 0.45, rma.r) + emission(vec2(p.x + rip, ry), ruv, rma, rmb, rgl) * 1.15;
       float fade = 1.0 - smoothstep(712.0, 948.0, p.y) * 0.75;
       col += refl * wet * 0.42 * fade;
     }
@@ -223,11 +247,16 @@ void main() {
 
   // Langit
   float skyK = ma.r;
-  if (skyK > 0.003) col = mix(col, skyColor(p), skyK);
+  if (skyK > 0.003) {
+    vec3 sky = skyColor(p) + gw.r * vec3(0.10, 1.0, 0.50) * lampOn(0.93) * 0.16 * night;
+    col = mix(col, sky, skyK);
+  }
 
   // Kabut / hujan berkabut
-  float fogAmt = p.y < 708.0 ? mix(0.72, 0.95, skyK) : mix(0.6, 0.22, smoothstep(708.0, 948.0, p.y));
+  float fogAmt = p.y < 708.0 ? mix(0.72, 1.3, skyK) : mix(0.6, 0.22, smoothstep(708.0, 948.0, p.y));
   col = mix(col, uFogColor, clamp(uFog * fogAmt, 0.0, 0.92));
+
+  col = grade(col);
 
   // Vinyet halus saat gelap
   vec2 vq = vUv - 0.5;
@@ -271,7 +300,7 @@ void main() {
   vec3 col = toLin(c.rgb) * uLight;
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = max(mix(vec3(l), col, uSat), 0.0);
-  col = mix(col, uFogColor, uFogAmt);
+  col = grade(mix(col, uFogColor, uFogAmt));
   gl_FragColor = vec4(encode(col), a);
 }
 `;

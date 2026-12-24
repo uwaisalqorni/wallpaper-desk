@@ -17,6 +17,14 @@ export interface Atmosphere {
   stars: number;
   saturation: number;
   contrast: number;
+  /** Color grading: pengali bayangan & sorotan. */
+  gradeLo: RGB;
+  gradeHi: RGB;
+  /** Cahaya matahari rendah pada fasad & arah datangnya (-1 kiri, 1 kanan). */
+  key: RGB;
+  keySide: number;
+  glowLow: number;
+  cloudShadowAmt: number;
   sunX: number; // 0..1 lebar foto
   sunY: number; // piksel foto
   sunVis: number;
@@ -71,11 +79,11 @@ const lin = (r: number, g: number, b: number): RGB => [r, g, b];
 
 // Kunci palet berdasarkan elevasi matahari (sore/senja). Pagi memakai versi lebih sejuk.
 const KEYS: Key[] = [
-  { e: -18, zenith: hex("#03050f"), horizon: hex("#0d1630"), ambient: lin(0.05, 0.062, 0.115), sun: hex("#000000"), lit: hex("#1d2540"), shadow: hex("#080b16"), stars: 1, sat: 0.85 },
-  { e: -9, zenith: hex("#0b1434"), horizon: hex("#283563"), ambient: lin(0.075, 0.08, 0.15), sun: hex("#301a40"), lit: hex("#3a3f6e"), shadow: hex("#151838"), stars: 0.65, sat: 0.85 },
-  { e: -4, zenith: hex("#1a2a5e"), horizon: hex("#c9687a"), ambient: lin(0.2, 0.16, 0.22), sun: hex("#ff6a4a"), lit: hex("#e57a6a"), shadow: hex("#43385f"), stars: 0.15, sat: 0.95 },
-  { e: 1, zenith: hex("#36569a"), horizon: hex("#ffa060"), ambient: lin(0.48, 0.36, 0.3), sun: hex("#ff8a3c"), lit: hex("#ffb27a"), shadow: hex("#7d5f7c"), stars: 0, sat: 1.08 },
-  { e: 7, zenith: hex("#3f78c8"), horizon: hex("#ffcf98"), ambient: lin(0.8, 0.64, 0.5), sun: hex("#ffb060"), lit: hex("#ffe2bd"), shadow: hex("#a796a6"), stars: 0, sat: 1.1 },
+  { e: -18, zenith: hex("#040a1e"), horizon: hex("#16264f"), ambient: lin(0.036, 0.056, 0.125), sun: hex("#000000"), lit: hex("#2a3763"), shadow: hex("#0b1228"), stars: 1, sat: 1 },
+  { e: -9, zenith: hex("#0c1a48"), horizon: hex("#3f4684"), ambient: lin(0.065, 0.08, 0.17), sun: hex("#301a40"), lit: hex("#3a3f6e"), shadow: hex("#151838"), stars: 0.6, sat: 1 },
+  { e: -4, zenith: hex("#1a2a5e"), horizon: hex("#d9705f"), ambient: lin(0.17, 0.155, 0.25), sun: hex("#ff6a4a"), lit: hex("#e57a6a"), shadow: hex("#43385f"), stars: 0.12, sat: 1.04 },
+  { e: 1, zenith: hex("#36569a"), horizon: hex("#ff9a55"), ambient: lin(0.36, 0.31, 0.36), sun: hex("#ff8a3c"), lit: hex("#ffb27a"), shadow: hex("#7d5f7c"), stars: 0, sat: 1.08 },
+  { e: 7, zenith: hex("#3f78c8"), horizon: hex("#ffcf98"), ambient: lin(0.66, 0.58, 0.54), sun: hex("#ffb060"), lit: hex("#ffe2bd"), shadow: hex("#a796a6"), stars: 0, sat: 1.1 },
   { e: 18, zenith: hex("#3178d2"), horizon: hex("#c8d8e8"), ambient: lin(0.97, 0.86, 0.72), sun: hex("#ffe2b0"), lit: hex("#fffaf0"), shadow: hex("#c0c7d8"), stars: 0, sat: 1.05 },
   { e: 40, zenith: hex("#1f6fd6"), horizon: hex("#8fc5f2"), ambient: lin(1, 1, 1), sun: hex("#fff6e0"), lit: hex("#ffffff"), shadow: hex("#c6d2e4"), stars: 0, sat: 1 },
 ];
@@ -202,10 +210,13 @@ export function computeAtmosphere(
       ambMul = 0.82;
       satMul = 0.62;
       greyAmt = 0.55;
-      fog = 0.55;
+      fog = 0.68;
       cloudSpeed = 0.5;
       break;
   }
+
+  // Malam: lampu gedung tetap berwarna walau hujan
+  satMul = 1 - (1 - satMul) * (0.3 + 0.7 * day);
 
   const overcast = greyAmt;
   zenith = mul(grey(zenith, overcast), 1 - overcast * 0.35);
@@ -226,7 +237,16 @@ export function computeAtmosphere(
   const nightT = ((hour + 24 - 18) % 24) / 12; // 0 pukul 18 → 1 pukul 06
   const moonX = 0.18 + nightT * 0.64;
   const moonY = 160 + Math.pow(Math.abs(nightT - 0.5) * 2, 2) * 170;
-  const moonVis = (1 - day) * smooth(0.06, 0.3, illum) * (1 - overcast * 0.9);
+  const moonVis = (1 - day) * smooth(0.06, 0.3, illum) * (1 - smooth(0.2, 0.6, overcast));
+
+  const clear = 1 - overcast * 0.95;
+  const glowLow = smooth(-9, -1, s.elev) * (1 - smooth(7, 20, s.elev)) * clear;
+  const keyAmt = smooth(-5, 3, s.elev) * (1 - smooth(14, 34, s.elev)) * clear;
+  const key = mul(mix([1, 0.36, 0.13], [1, 0.66, 0.36], smooth(0, 12, s.elev)), keyAmt * 0.95);
+  const dusk = smooth(-11, -3, s.elev) * (1 - smooth(8, 22, s.elev)) * clear;
+  const night = 1 - day;
+  const gradeLo = mix(mix([0.97, 1, 1.04], [0.8, 0.95, 1.22], night), [0.98, 0.9, 1.16], dusk);
+  const gradeHi = mix(mix([1.03, 1.01, 0.97], [1.06, 1, 0.94], night), [1.1, 0.99, 0.88], dusk);
 
   const fogColor = mix(mul(horizon, 0.9), mul(ambient, 0.75), 0.5);
 
@@ -243,6 +263,12 @@ export function computeAtmosphere(
     stars: k.stars * (1 - overcast),
     saturation: k.sat * satMul,
     contrast: 1 + (1 - day) * 0.05 - overcast * 0.08,
+    gradeLo,
+    gradeHi,
+    key,
+    keySide: s.hourAngle < 0 ? -1 : 1,
+    glowLow,
+    cloudShadowAmt: weather.kind === "cerah" || weather.kind === "berawan" ? 0.24 * smooth(8, 25, s.elev) : 0,
     sunX,
     sunY,
     sunVis,

@@ -1,60 +1,50 @@
 {
-  "themeId": {
-    "text": "Tema (26 Pilihan)",
-    "type": "dropdown",
-    "value": 25,
-    "items": [
-      "Pegboard Kuning",
-      "Ramadhan",
-      "Tahun Baru",
-      "Musim Hujan",
-      "Sakura",
-      "Pantai",
-      "Kerja Malam",
-      "Dinding Galeri",
-      "Rak Tanaman",
-      "Kamar Pink",
-      "Meja Teratai",
-      "Desk Essentials",
-      "Meja Kayu",
-      "Meja Gamer",
-      "Kamar Kos",
-      "Kabin Gunung",
-      "Sudut Kafe",
-      "Meja Vintage",
-      "Studio Musik",
-      "Meja Rias",
-      "Rumah Kaca",
-      "Minimal Hitam",
-      "Kamar Boho",
-      "Retro 70-an",
-      "Meja Belajar",
-      "RSI Gondanglegi (Spesial)"
-    ]
-  },
   "rsiTime": {
     "text": "RSI: Waktu",
     "type": "dropdown",
     "value": 0,
-    "items": ["Auto (jam asli)", "Pagi", "Siang", "Sore", "Senja", "Malam", "Demo 24 jam"]
+    "items": [
+      "Auto (jam asli)",
+      "Pagi",
+      "Siang",
+      "Sore",
+      "Senja",
+      "Malam",
+      "Demo 24 jam"
+    ]
   },
   "rsiWeather": {
     "text": "RSI: Cuaca",
     "type": "dropdown",
     "value": 0,
-    "items": ["Auto (cuaca live Gondanglegi)", "Cerah", "Berawan", "Hujan", "Badai petir", "Kabut"]
+    "items": [
+      "Auto (cuaca live Gondanglegi)",
+      "Cerah",
+      "Berawan",
+      "Hujan",
+      "Badai petir",
+      "Kabut"
+    ]
   },
   "rsiLights": {
     "text": "RSI: Lampu Rumah Sakit",
     "type": "dropdown",
     "value": 0,
-    "items": ["Auto (nyala saat gelap)", "Nyala", "Mati"]
+    "items": [
+      "Auto (nyala saat gelap)",
+      "Nyala",
+      "Mati"
+    ]
   },
   "rsiCrowd": {
     "text": "RSI: Keramaian",
     "type": "dropdown",
     "value": 1,
-    "items": ["Sepi", "Normal", "Ramai"]
+    "items": [
+      "Sepi",
+      "Normal",
+      "Ramai"
+    ]
   },
   "rsiPeople": {
     "type": "checkbox",
@@ -65,11 +55,6 @@
     "type": "checkbox",
     "value": true,
     "text": "RSI: Kendaraan"
-  },
-  "followSeason": {
-    "type": "checkbox",
-    "value": true,
-    "text": "Mode Ikut Musim (Ramadhan & Tahun Baru Otomatis)"
   },
   "catEnabled": {
     "type": "checkbox",
@@ -94,11 +79,6 @@
       "Hitam",
       "Siamese"
     ]
-  },
-  "showParticles": {
-    "type": "checkbox",
-    "value": true,
-    "text": "Efek Partikel & Cuaca"
   },
   "clock24h": {
     "type": "checkbox",

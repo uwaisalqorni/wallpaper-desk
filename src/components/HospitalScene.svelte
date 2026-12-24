@@ -18,7 +18,7 @@
 
   onMount(() => {
     let alive = true;
-    // three.js + aset dimuat terpisah (lazy) agar tema lain tetap ringan
+    // three.js + aset dimuat terpisah (lazy) agar widget tampil lebih dulu
     void import("../lib/rsi/engine")
       .then(async (mod) => {
         fallbackUrl = mod.PHOTO_URL;

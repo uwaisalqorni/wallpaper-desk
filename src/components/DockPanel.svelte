@@ -5,60 +5,38 @@
     Clock,
     LayoutGrid,
     Monitor,
-    Palette,
-    Sparkles,
     StickyNote as StickyIcon,
-    Volume2,
   } from "lucide-svelte";
-  import { THEMES } from "../lib/themes";
   import type {
     AppSettings,
     CatFurPreset,
     DesktopMode,
-    SeasonalResolution,
     ThemeDefinition,
   } from "../lib/types";
 
   interface Props {
     theme: ThemeDefinition;
     settings: AppSettings;
-    seasonInfo: SeasonalResolution | null;
-    previewSeason: string | null;
     paused: boolean;
     isTauri?: boolean;
-    onSelectTheme: (themeId: string) => void;
     onUpdateSettings: (next: AppSettings) => void;
     onToggleWidget: (widgetId: string) => void;
     onAddStickyNote: () => void;
     onChangeDesktopMode: (mode: DesktopMode) => void;
-    onPreviewSeason: (season: string | null) => void;
   }
 
   let {
     theme,
     settings,
-    seasonInfo,
-    previewSeason,
     paused,
     isTauri = true,
-    onSelectTheme,
     onUpdateSettings,
     onToggleWidget,
     onAddStickyNote,
     onChangeDesktopMode,
-    onPreviewSeason,
   }: Props = $props();
 
-  let openPanel = $state<"themes" | "cat" | "widgets" | "settings" | null>(null);
-  let themeCategory = $state<string>("Semua");
-
-  const categories = ["Semua", "Spesial", "Musiman", "Alam", "Meja Kerja", "Kamar & Gaya"];
-
-  const filteredThemes = $derived(
-    themeCategory === "Semua"
-      ? THEMES
-      : THEMES.filter((t) => t.category === themeCategory),
-  );
+  let openPanel = $state<"cat" | "widgets" | "settings" | null>(null);
 
   const furOptions: Array<{ id: CatFurPreset; label: string; dot: string }> = [
     { id: "oren", label: "Oren", dot: "#F49D4B" },
@@ -84,107 +62,7 @@
 </script>
 
 <!-- Popover Drawers above Dock -->
-{#if openPanel === "themes"}
-  <div
-    class="fixed bottom-16 left-1/2 z-50 w-[min(92vw,760px)] -translate-x-1/2 rounded-2xl border p-4 shadow-2xl backdrop-blur-xl"
-    style={`background: ${theme.widgetBg}; border-color: ${theme.widgetBorder}; color: ${theme.textPrimary};`}
-  >
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h3 class="text-sm font-bold">{THEMES.length} Tema RetroDesk Pack</h3>
-        <p class="text-[11px]" style={`color: ${theme.textMuted};`}>
-          {#if seasonInfo?.season_reason}
-            ✨ {seasonInfo.season_reason}
-          {:else}
-            Ganti suasana meja kerjamu kapan saja
-          {/if}
-        </p>
-      </div>
-
-      <!-- Mode Ikut Musim Toggle -->
-      <div class="flex items-center gap-2">
-        <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-semibold" style={`border-color: ${theme.widgetBorder}; background: ${settings.follow_season ? theme.accentSoft : "transparent"};`}>
-          <input
-            type="checkbox"
-            checked={settings.follow_season}
-            onchange={(e) =>
-              onUpdateSettings({
-                ...settings,
-                follow_season: (e.currentTarget as HTMLInputElement).checked,
-              })}
-          />
-          <Sparkles class="h-3.5 w-3.5" style={`color: ${theme.accent};`} />
-          Mode Ikut Musim
-        </label>
-        <ChoiceChips
-          {theme}
-          value={previewSeason ?? ""}
-          options={[
-            { value: "", label: "Asli", title: "Tanggal asli" },
-            { value: "ramadhan", label: "Ramadhan", title: "Simulasi Ramadhan" },
-            { value: "tahun_baru", label: "Tahun Baru", title: "Simulasi Tahun Baru" },
-          ]}
-          onChange={(v) => onPreviewSeason(v || null)}
-        />
-      </div>
-    </div>
-
-    <!-- Category Tabs -->
-    <div class="mb-3 flex flex-wrap gap-1.5">
-      {#each categories as cat}
-        <button
-          type="button"
-          onclick={() => (themeCategory = cat)}
-          class="rounded-full px-3 py-1 text-[11px] font-semibold transition"
-          style={themeCategory === cat
-            ? `background: ${theme.accent}; color: #fff;`
-            : `background: ${theme.accentSoft}; color: ${theme.textPrimary};`}
-        >
-          {cat}
-        </button>
-      {/each}
-    </div>
-
-    <!-- 25 Theme Cards Grid -->
-    <div class="retro-scroll grid max-h-64 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-5">
-      {#each filteredThemes as t (t.id)}
-        {@const active = t.id === theme.id}
-        <button
-          type="button"
-          onclick={() => onSelectTheme(t.id)}
-          class="group flex flex-col overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5"
-          style={`border-color: ${active ? theme.accent : theme.widgetBorder}; box-shadow: ${
-            active ? `0 0 0 2px ${theme.accent}` : "none"
-          };`}
-        >
-          <div
-            class="relative h-12 w-full"
-            style={t.previewImage
-              ? `background: url(${t.previewImage}) center 62% / cover no-repeat;`
-              : `background: linear-gradient(135deg, ${t.bgGradient[0]}, ${t.bgGradient[1]}, ${t.bgGradient[2]});`}
-          >
-            {#if !t.previewImage}
-              <div
-                class="absolute inset-x-0 bottom-0 h-3"
-                style={`background: ${t.deskColor};`}
-              ></div>
-            {/if}
-            <span
-              class="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full shadow"
-              style={`background: ${t.accent};`}
-            ></span>
-          </div>
-          <div class="px-2 py-1.5">
-            <div class="truncate text-[11px] font-bold">{t.name}</div>
-            <div class="truncate text-[9px]" style={`color: ${theme.textMuted};`}>
-              {t.category}
-            </div>
-          </div>
-        </button>
-      {/each}
-    </div>
-  </div>
-{:else if openPanel === "cat"}
+{#if openPanel === "cat"}
   <div
     class="fixed bottom-16 left-1/2 z-50 w-80 -translate-x-1/2 rounded-2xl border p-4 shadow-2xl backdrop-blur-xl"
     style={`background: ${theme.widgetBg}; border-color: ${theme.widgetBorder}; color: ${theme.textPrimary};`}
@@ -367,19 +245,6 @@
       </div>
 
       <div class="flex items-center justify-between">
-        <span class="flex items-center gap-1"><Volume2 class="h-3.5 w-3.5" /> Efek Partikel Cuaca</span>
-        <input
-          type="checkbox"
-          checked={settings.show_particles}
-          onchange={(e) =>
-            onUpdateSettings({
-              ...settings,
-              show_particles: (e.currentTarget as HTMLInputElement).checked,
-            })}
-        />
-      </div>
-
-      <div class="flex items-center justify-between">
         <span>Auto-Pause saat Game/Fullscreen</span>
         <input
           type="checkbox"
@@ -400,16 +265,6 @@
   class="fixed bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-2xl border px-3 py-1.5 shadow-xl backdrop-blur-xl"
   style={`background: ${theme.widgetBg}; border-color: ${theme.widgetBorder}; color: ${theme.textPrimary};`}
 >
-  <button
-    type="button"
-    onclick={() => togglePanel("themes")}
-    class="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition"
-    style={openPanel === "themes" ? `background: ${theme.accent}; color: #fff;` : ""}
-  >
-    <Palette class="h-3.5 w-3.5" />
-    <span class="hidden sm:inline">{theme.name}</span>
-  </button>
-
   <button
     type="button"
     onclick={onAddStickyNote}
