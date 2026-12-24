@@ -1,7 +1,7 @@
 // GLSL untuk tema RSI Gondanglegi.
 // Koordinat "p" = piksel foto (0..1659, 0..948), y ke bawah.
 
-const common = /* glsl */ `
+export const common = /* glsl */ `
 vec3 toLin(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
 vec3 tonemap(vec3 c) {
   vec3 x = max(c, 0.0);
@@ -90,6 +90,7 @@ uniform float uBolt;
 uniform vec3 uTraffic;
 uniform float uWind;
 uniform float uDoor;
+uniform vec3 uWash;
 varying vec2 vUv;
 ${common}
 
@@ -261,6 +262,12 @@ void main() {
   col = max(mix(vec3(l), col, uSat), 0.0);
   col = max((col - 0.18) * uContrast + 0.18, 0.0);
   col += emission(p, iuv, ma, mb, gw);
+  // Hari besar: dinding disorot warna dari bawah
+  if (uWash.r + uWash.g + uWash.b > 0.001 && p.y < 640.0) {
+    float k = smoothstep(485.0, 596.0, p.y) * smoothstep(612.0, 598.0, p.y) * step(496.0, p.x) * step(p.x, 1180.0);
+    float side = smoothstep(350.0, 590.0, p.y) * smoothstep(604.0, 588.0, p.y) * step(196.0, p.x) * step(p.x, 1540.0) * (1.0 - step(496.0, p.x) * step(p.x, 1180.0));
+    col += alb * uWash * (k * 2.2 + side * 1.5) * (0.65 + 0.35 * cos(p.x * 0.131));
+  }
 
   // Cahaya kembang api pada fasad, jalan, dan pantulan jalan basah
   if (uFwOn > 0.5) {

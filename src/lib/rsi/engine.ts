@@ -10,7 +10,9 @@ import maskBUrl from "../../assets/rsi/masks_b.png?inline";
 import photoUrl from "../../assets/rsi/photo.webp?inline";
 import { computeAtmosphere, type Atmosphere, type RGB } from "./atmosphere";
 import { baseFrag, fullscreenVert, glowFrag, rainFrag, spriteFrag, spriteVert } from "./shaders";
+import { toHijriJS } from "../hijri";
 import { createBirds } from "./birds";
+import { createDecor } from "./decor";
 import {
   buildPersonAtlas,
   buildUmbrellaAtlas,
@@ -42,7 +44,7 @@ import {
   type VehicleVariant,
 } from "./vehicles";
 import { createFireworks } from "./fireworks";
-import { isNewYearSeason, newYearFireworks } from "./season";
+import { activeSeason, isNewYearSeason, newYearFireworks, type Season } from "./season";
 import { rsi, TIME_HOURS, type WeatherKind } from "./state.svelte";
 import { groundY, HORIZON_Y, IMG_H, IMG_W, photoView } from "./view";
 
@@ -264,7 +266,10 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     uTraffic: { value: new THREE.Vector3(0, 0, 1) },
     uWind: { value: 0.8 },
     uDoor: { value: 0 },
+    uWash: { value: new THREE.Vector3() },
   };
+  const decor = createDecor(scene, textures.light, uRes, gradeUniforms, baseUniforms.uTime);
+  baseUniforms.uWash.value = decor.wash;
   const baseMat = new THREE.ShaderMaterial({
     uniforms: baseUniforms,
     vertexShader: fullscreenVert,
@@ -435,6 +440,9 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
   let trafficT = 0;
   let doorLevel = 0;
   let doorHold = 0;
+  let season: Season | null = null;
+  let seasonYear = 0;
+  let hijriYear = 0;
   let statusTimer = 0;
   let simTime = 0;
 
@@ -464,6 +472,13 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
       return demoHour;
     }
     return TIME_HOURS[s.time];
+  }
+
+  function updateSeason(date: Date) {
+    const h = toHijriJS(date, rsi.hijriOffset);
+    seasonYear = date.getFullYear();
+    hijriYear = h.year;
+    season = rsi.seasonPreview ?? (rsi.settings.seasonal ? activeSeason(date, h) : null);
   }
 
   function fireworksLevel(now: Date): number {
@@ -1236,6 +1251,16 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     baseUniforms.uDoor.value = doorLevel * doorLevel * (3 - 2 * doorLevel);
     baseUniforms.uWind.value = 0.75 + sm.rain * 0.9 + (atm.lightning ? 0.7 : 0);
     updateSun();
+    const decorLamp = lampLevel * (0.12 + 0.88 * (1 - sm.day));
+    decor.update(dt, season, seasonYear, hijriYear, {
+      ambient: u.uAmbient.value,
+      fogColor: u.uFogColor.value,
+      fog: sm.fog * 0.5,
+      lampK: decorLamp,
+      on: decorLamp,
+      sat: sm.sat,
+      wind: baseUniforms.uWind.value,
+    });
 
     // ---- render entitas
     const lampsDark = clamp((0.7 - sm.day) / 0.4, 0, 1) + (sm.rain > 0.4 ? 0.5 : 0) + sm.fog * 0.6;
@@ -1271,6 +1296,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
     statusTimer -= dt;
     if (statusTimer <= 0) {
       statusTimer = 0.5;
+      updateSeason(date);
       const st = rsi.status;
       const isNight = sm.day < 0.4;
       if (st.isNight !== isNight) st.isNight = isNight;
@@ -1319,6 +1345,7 @@ export async function createRsiEngine(canvas: HTMLCanvasElement): Promise<RsiEng
       Object.values(variantPool).forEach((arr) => arr.forEach((e) => e.tex.dispose()));
       fireworks.dispose();
       birds.dispose();
+      decor.dispose();
       baseMat.dispose();
       rainMat.dispose();
       gFull.dispose();

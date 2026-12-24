@@ -59,7 +59,7 @@
   "rsiSeasonal": {
     "type": "checkbox",
     "value": true,
-    "text": "RSI: Kembang api Tahun Baru (31 Des-2 Jan)"
+    "text": "RSI: Hiasan hari besar otomatis"
   },
   "catEnabled": {
     "type": "checkbox",

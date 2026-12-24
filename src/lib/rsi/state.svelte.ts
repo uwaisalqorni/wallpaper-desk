@@ -3,6 +3,7 @@
 // Disimpan di localStorage agar bertahan di Tauri maupun Lively Wallpaper.
 
 import type { PrayerAdjust } from "../prayer";
+import type { Season } from "./season";
 
 export type TimeMode =
   | "auto"
@@ -25,7 +26,7 @@ export interface RsiSettings {
   people: boolean;
   vehicles: boolean;
   fps: 30 | 60;
-  /** Suasana hari besar otomatis (kembang api Tahun Baru). */
+  /** Hiasan hari besar & kembang api Tahun Baru otomatis. */
   seasonal: boolean;
   /** Mode Tenang: sembunyikan semua widget, hanya pemandangan RS. */
   quiet: boolean;
@@ -97,6 +98,10 @@ export const rsi = $state({
   liveError: null as string | null,
   /** Pratinjau kembang api sampai waktu ini (epoch ms); tidak disimpan. */
   fireworksUntil: 0,
+  /** Hiasan yang sedang dipratinjau; tidak disimpan. */
+  seasonPreview: null as Season | null,
+  /** Koreksi hari kalender Hijriah, disalin dari pengaturan aplikasi. */
+  hijriOffset: 0,
   status: {
     hour: 12,
     isNight: false,
@@ -122,6 +127,15 @@ export function updateRsi(patch: Partial<RsiSettings>) {
 /** Pratinjau kembang api selama 45 detik (langit ikut menjadi malam). */
 export function previewFireworks() {
   rsi.fireworksUntil = Date.now() + 45_000;
+}
+
+let previewTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Tampilkan hiasan hari besar tertentu; kembali otomatis setelah 10 menit. */
+export function previewSeason(season: Season | null) {
+  if (previewTimer) clearTimeout(previewTimer);
+  rsi.seasonPreview = season;
+  previewTimer = season ? setTimeout(() => (rsi.seasonPreview = null), 10 * 60_000) : null;
 }
 
 /** Toggle cepat lampu RS berdasarkan kondisi yang sedang tampil. */

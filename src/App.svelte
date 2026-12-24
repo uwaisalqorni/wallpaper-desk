@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { Eye, Minimize2, MonitorUp, X } from "lucide-svelte";
@@ -19,6 +19,8 @@
 
   import { playReminderChime, unlockAudio } from "./lib/audio";
   import { clock, dateKey } from "./lib/clock.svelte";
+  import { toHijriJS } from "./lib/hijri";
+  import { seasonGreeting } from "./lib/rsi/season";
   import logoRsi from "./assets/rsi/logo.png?inline";
   import * as ipc from "./lib/ipc";
   import { AUTO, migrateLayout, resolvePosition, tidyPositions, WIDGET_IDS } from "./lib/layout";
@@ -235,11 +237,24 @@
     const t = todayKey;
     if (lastDay && t !== lastDay && snapshot) {
       void ipc.getSeasonalResolution(null).then((r) => (seasonInfo = r));
-      if (t.endsWith("-01-01") && rsi.settings.seasonal) {
-        showToast(`🎆 Selamat Tahun Baru ${t.slice(0, 4)} dari RSI Gondanglegi!`, 20000);
-      }
     }
     lastDay = t;
+  });
+
+  // ---- Hari besar: samakan koreksi Hijriah, tampilkan ucapan sekali sehari ----
+  const hijriOffset = $derived(snapshot?.settings.hijri_offset_days ?? 0);
+  $effect(() => {
+    rsi.hijriOffset = hijriOffset;
+  });
+  const GREETED_KEY = "retrodesk_rsi_greeted_v1";
+  $effect(() => {
+    const t = todayKey;
+    if (!snapshot || !rsi.settings.seasonal) return;
+    const now = new Date(`${t}T12:00:00`);
+    const text = seasonGreeting(now, toHijriJS(now, hijriOffset));
+    if (!text || localStorage.getItem(GREETED_KEY) === t) return;
+    localStorage.setItem(GREETED_KEY, t);
+    untrack(() => showToast(text, 20000));
   });
 
   // ---- Pengingat agenda: 10 menit sebelum & saat mulai ----
@@ -589,7 +604,12 @@
 
     <!-- Mode Tenang hanya menyembunyikan: ketikan yang belum tersimpan tidak hilang -->
     <div class={rsi.settings.quiet ? "hidden" : "contents"}>
-    <HospitalControls theme={activeTheme} />
+    <HospitalControls
+      theme={activeTheme}
+      {hijriOffset}
+      onHijriOffset={(hijri_offset_days) =>
+        snapshot && void updateSettings({ ...snapshot.settings, hijri_offset_days })}
+    />
 
     <!-- Interactive Widgets -->
     {#if snapshot.settings.widget_positions.clock?.visible ?? true}

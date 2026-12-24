@@ -21,6 +21,7 @@
   import type { ThemeDefinition } from "../lib/types";
   import {
     previewFireworks,
+    previewSeason,
     refreshLiveWeather,
     rsi,
     toggleLamps,
@@ -30,12 +31,17 @@
     type TimeMode,
     type WeatherMode,
   } from "../lib/rsi/state.svelte";
+  import { toHijriJS } from "../lib/hijri";
+  import { SEASON_LABEL, type Season } from "../lib/rsi/season";
+  import { clock as wallClock } from "../lib/clock.svelte";
 
   interface Props {
     theme: ThemeDefinition;
+    hijriOffset: number;
+    onHijriOffset: (days: number) => void;
   }
 
-  let { theme }: Props = $props();
+  let { theme, hijriOffset, onHijriOffset }: Props = $props();
   let open = $state(false);
 
   const timeOptions: Array<{ id: TimeMode; label: string }> = [
@@ -65,6 +71,9 @@
     { id: "normal", label: "Normal" },
     { id: "ramai", label: "Ramai" },
   ];
+
+  const seasons = Object.entries(SEASON_LABEL) as Array<[Season, string]>;
+  const hijriToday = $derived(toHijriJS(wallClock.now, hijriOffset).formatted);
 
   const clock = $derived.by(() => {
     const h = rsi.status.hour;
@@ -98,7 +107,7 @@
 <div class="fixed right-3 bottom-3 z-40 flex flex-col items-end gap-2" style={`color: ${theme.textPrimary};`}>
   {#if open}
     <div
-      class="w-[min(92vw,340px)] rounded-2xl border p-3.5 text-xs shadow-2xl backdrop-blur-xl"
+      class="max-h-[calc(100vh-76px)] w-[min(92vw,340px)] overflow-y-auto rounded-2xl border p-3.5 text-xs shadow-2xl backdrop-blur-xl"
       style={`background: ${theme.widgetBg}; border-color: ${theme.widgetBorder};`}
     >
       <div class="mb-2.5 flex items-center justify-between">
@@ -209,17 +218,58 @@
           <input type="checkbox" checked={rsi.settings.fps === 60} onchange={(e) => updateRsi({ fps: (e.currentTarget as HTMLInputElement).checked ? 60 : 30 })} />
         </label>
         <label class="flex items-center justify-between">
-          <span class="flex items-center gap-1.5"><PartyPopper class="h-3.5 w-3.5" /> Kembang api Tahun Baru (31 Des–2 Jan)</span>
+          <span class="flex items-center gap-1.5"><PartyPopper class="h-3.5 w-3.5" /> Hiasan hari besar otomatis</span>
           <input type="checkbox" checked={rsi.settings.seasonal} onchange={(e) => updateRsi({ seasonal: (e.currentTarget as HTMLInputElement).checked })} />
         </label>
-        <button
-          type="button"
-          class="rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition"
-          style={segBtn(false)}
-          onclick={previewFireworks}
-        >
-          Pratinjau kembang api (45 detik)
-        </button>
+        <div class="mt-1.5 text-[11px] font-semibold opacity-75">Pratinjau hiasan</div>
+        <div class="flex flex-wrap gap-1">
+          {#each seasons as [id, label]}
+            <button
+              type="button"
+              class="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition"
+              style={segBtn(rsi.seasonPreview === id)}
+              aria-pressed={rsi.seasonPreview === id}
+              onclick={() => previewSeason(rsi.seasonPreview === id ? null : id)}
+            >
+              {label}
+            </button>
+          {/each}
+          <button
+            type="button"
+            class="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition"
+            style={segBtn(false)}
+            onclick={previewFireworks}
+            title="Tampil selama 45 detik"
+          >
+            Kembang api
+          </button>
+        </div>
+        {#if rsi.seasonPreview}
+          <div class="text-[10.5px] leading-snug" style={`color: ${theme.textMuted};`}>
+            Klik lagi untuk menutup. Pilih waktu Malam untuk melihat lampunya.
+          </div>
+        {/if}
+        <div class="mt-1 flex items-center justify-between">
+          <span title="Samakan dengan ketetapan pemerintah bila berbeda sehari">Hijriah: {hijriToday}</span>
+          <span class="flex items-center gap-1">
+            <button
+              type="button"
+              class="h-6 w-6 rounded-full border font-bold disabled:opacity-40"
+              style={segBtn(false)}
+              disabled={hijriOffset <= -2}
+              onclick={() => onHijriOffset(hijriOffset - 1)}
+              aria-label="Mundurkan tanggal Hijriah sehari">−</button
+            >
+            <button
+              type="button"
+              class="h-6 w-6 rounded-full border font-bold disabled:opacity-40"
+              style={segBtn(false)}
+              disabled={hijriOffset >= 2}
+              onclick={() => onHijriOffset(hijriOffset + 1)}
+              aria-label="Majukan tanggal Hijriah sehari">+</button
+            >
+          </span>
+        </div>
       </div>
       {#if !rsi.status.webgl}
         <div class="mt-2 rounded-lg px-2 py-1.5 text-[10.5px]" style={`background: ${theme.accentSoft};`}>
